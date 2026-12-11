@@ -39,6 +39,12 @@
   .add { margin-top:6px; }
   .hint { font-size:12px; color:var(--muted); margin:6px 0 2px; }
   .info { font-size:12px; background:#f3f6fa; border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin-top:6px; }
+  .seg { border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:6px 0; background:#fafbfc; }
+  .seghead { display:flex; gap:6px; align-items:center; margin-bottom:4px; flex-wrap:wrap; }
+  .seghead b { font-size:12px; min-width:110px; }
+  .seghead select { width:auto; flex:1; }
+  .calc { font-size:11px; color:var(--muted); margin-top:3px; font-variant-numeric:tabular-nums; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:4px 0; }
   .sheetwrap { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px; overflow:auto; }
   #sheet { width:100%; height:auto; display:block; }
   @media print {
@@ -79,32 +85,70 @@ const EXEMPLO = {
   ],
   od: 14,
   start: { x:67.981, y:1.125, z:4.845 },
+  rUnit: "D",
   segs: [
-    { dx:-114, dy:0, dz:0, r:2.5 },
-    { dx:-2, dy:98.2, dz:193, r:2.5 },
-    { dx:80.6, dy:-40, dz:69.5, r:2.5 },
-    { dx:0, dy:-106.7, dz:-61.6, r:"" }
+    { m:"xyz", dx:-114, dy:0, dz:0, r:"" },
+    { m:"xyz", dx:-2, dy:98.2, dz:193, r:2.5 },
+    { m:"xyz", dx:80.6, dy:-40, dz:69.5, r:2.5 },
+    { m:"xyz", dx:0, dy:-106.7, dz:-61.6, r:2.5 }
   ],
   ends: {
     ini: { balao:"1", tag:"P4125576#003", bra:true, coords:true },
     fim: { balao:"2", tag:"P4125576#005", bra:false, coords:true }
   },
-  opts: { bendLabels:true, legDims:true, hatch:true }
+  opts: { bendLabels:true, legDims:true, hatch:true },
+  v: 2
 };
 const VAZIO = {
   header: { item:"", issue:"", line:"", idno:"", wp:"", tp:"", cat:"", partName:"", partIssue:"", date:"", paint:"", insul:"",
     program:"", serial:"", serialIssue:"", obs:"", bendAlert:false },
-  bom: [{ item:"1", desc:"", nd:"", ref:"", len:"" }],
+  bom: [],
   od: 14,
   start: { x:0, y:0, z:0 },
-  segs: [{ dx:200, dy:0, dz:0, r:2.5 }, { dx:0, dy:150, dz:0, r:"" }],
+  rUnit: "D",
+  segs: [{ m:"xyz", dx:200, dy:0, dz:0, r:"" }, { m:"lra", ang:90, rot:90, len:150, r:2.5 }],
   ends: { ini:{ balao:"1", tag:"", bra:false, coords:true }, fim:{ balao:"2", tag:"", bra:false, coords:true } },
-  opts: { bendLabels:true, legDims:true, hatch:true }
+  opts: { bendLabels:true, legDims:true, hatch:true },
+  v: 2
+};
+const LABELS = {
+  item:"ITEM :", issue:"ISSUE :", line:"LINE Nb :", idno:"ID No :", wp:"WORKING PRESSURE :",
+  tp:"RESISTANCE TEST|PRESSURE :", cat:"CONSTRUCTION|CATEGORY :",
+  bomItem:"ITEM", bomDesc:"DESCRIPTION", bomNd:"ND", bomRef:"REFERENCE", bomLen:"NET|LENGTH / NB",
+  bendTitle:"BENDING DATA", branch:"BRANCH", branchVal:"A", colX:"X", colY:"Y", colZ:"Z", colR:"R",
+  bendAlert:"***BENDING ALERT***",
+  partName:"PART NAME :", partIssue:"ISSUE :", date:"DATE :", paint:"PAINTING CODE :", insul:"INSULATION CODE :",
+  program:"PROGRAM", serial:"SERIAL NUMBER", serialIssue:"ISSUE"
+};
+const LABEL_NAMES = {
+  item:"Item", issue:"Issue", line:"Line Nb", idno:"ID No", wp:"Working pressure", tp:"Resistance test pressure", cat:"Construction category",
+  bomItem:"Materiais – coluna item", bomDesc:"Materiais – descrição", bomNd:"Materiais – ND", bomRef:"Materiais – referência", bomLen:"Materiais – comprimento",
+  bendTitle:"Título Bending Data", branch:"Coluna Branch", branchVal:"Valor Branch", colX:"Coluna X", colY:"Coluna Y", colZ:"Coluna Z", colR:"Coluna R",
+  bendAlert:"Texto do alerta",
+  partName:"Part name", partIssue:"Issue (rodapé)", date:"Data", paint:"Painting code", insul:"Insulation code",
+  program:"Program", serial:"Serial number", serialIssue:"Issue (série)"
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 const STORE_KEY = "isometrico.v1";
+function normalize(o){
+  const base = clone(VAZIO);
+  o = Object.assign(base, o || {});
+  o.header = Object.assign(clone(VAZIO.header), o.header || {});
+  o.ends = Object.assign(clone(VAZIO.ends), o.ends || {});
+  o.opts = Object.assign(clone(VAZIO.opts), o.opts || {});
+  o.labels = Object.assign(clone(LABELS), o.labels || {});
+  if (!Array.isArray(o.bom)) o.bom = [];
+  if (!Array.isArray(o.segs) || !o.segs.length) o.segs = clone(VAZIO.segs);
+  if (!o.v) { // versão 1: R ficava no trecho anterior à curva
+    const rs = o.segs.map(x => x.r);
+    o.segs.forEach((x,i) => { x.m = "xyz"; x.r = i ? rs[i-1] : ""; });
+    o.rUnit = "D"; o.v = 2;
+  }
+  o.segs.forEach(x => { if (!x.m) x.m = "xyz"; });
+  return o;
+}
 let S;
-try { S = JSON.parse(localStorage.getItem(STORE_KEY)) || clone(EXEMPLO); } catch(e) { S = clone(EXEMPLO); }
+try { S = normalize(JSON.parse(localStorage.getItem(STORE_KEY)) || clone(EXEMPLO)); } catch(e) { S = normalize(clone(EXEMPLO)); }
 function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch(e) {} }
 
 /* ---------------- Utilidades ---------------- */
@@ -118,6 +162,55 @@ const iso = p => [C30*(p[0]+p[1]), S30*(p[0]-p[1]) - p[2]];
 const add = (a,b) => a.map((v,i)=>v+b[i]), sub = (a,b) => a.map((v,i)=>v-b[i]), mul = (a,k) => a.map(v=>v*k);
 const len3 = a => Math.hypot(...a), norm = a => { const l = len3(a)||1; return mul(a,1/l); };
 const dot = (a,b) => a.reduce((s,v,i)=>s+v*b[i],0);
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const DEG = Math.PI/180;
+const rnd = (n, d=3) => { const r = Math.round(n*10**d)/10**d; return Object.is(r,-0) ? 0 : r; };
+
+/* Referência para curvas por ângulo: olhando no sentido do fluxo, 0° = para cima (+Z),
+   90° = para a direita, 180° = para baixo, 270° = para a esquerda. Trecho vertical: 0° = +X. */
+function frameOf(dp){
+  let up = sub([0,0,1], mul(dp, dp[2]));
+  if (len3(up) < 1e-6) up = sub([1,0,0], mul(dp, dp[0]));
+  up = norm(up);
+  return { up, right: cross(dp, up) };
+}
+function dirFrom(dp, ang, rot){
+  const { up, right } = frameOf(dp);
+  const u = add(mul(up, Math.cos(rot*DEG)), mul(right, Math.sin(rot*DEG)));
+  return norm(add(mul(dp, Math.cos(ang*DEG)), mul(u, Math.sin(ang*DEG))));
+}
+function lraFrom(dp, v){
+  const L = len3(v), d = norm(v);
+  const a = Math.acos(Math.max(-1, Math.min(1, dot(dp, d))));
+  let rot = 0;
+  const u0 = sub(d, mul(dp, Math.cos(a)));
+  if (len3(u0) > 1e-9) {
+    const { up, right } = frameOf(dp), u = norm(u0);
+    rot = Math.atan2(dot(u, right), dot(u, up)) / DEG;
+    if (rot < 0) rot += 360;
+  }
+  return { len: rnd(L,3), ang: rnd(a/DEG,3), rot: rnd(rot,3) % 360 };
+}
+/* vetores (mm) de cada trecho, conforme o modo de cada linha */
+function resolve(){
+  const V = []; let cur = [0,0,0];
+  const st = [num(S.start.x)*1000, num(S.start.y)*1000, num(S.start.z)*1000];
+  S.segs.forEach((s,i) => {
+    let v;
+    if (s.m === "pt") v = sub([num(s.px)*1000, num(s.py)*1000, num(s.pz)*1000], add(st, cur));
+    else if (s.m === "lra" && i > 0) {
+      let k = i-1; while (k >= 0 && len3(V[k]) < 1e-9) k--;
+      const dp = k >= 0 ? norm(V[k]) : [1,0,0];
+      v = mul(dirFrom(dp, num(s.ang), num(s.rot)), num(s.len));
+    }
+    else v = [num(s.dx), num(s.dy), num(s.dz)];
+    v = v.map(n => rnd(n, 4));
+    V.push(v); cur = add(cur, v);
+  });
+  return V;
+}
+const radiusMM = s => S.rUnit === "mm" ? num(s.r) : num(s.r) * num(S.od);
+const fmtR = s => (s.r === "" || s.r == null) ? "" : (S.rUnit === "mm" ? fmt(num(s.r),1) : num(s.r).toFixed(2) + "D");
 
 function wrap(text, max){
   const out = []; let line = "";
@@ -131,24 +224,23 @@ function wrap(text, max){
 
 /* ---------------- Geometria ---------------- */
 function geometry(){
+  const V = resolve();
   const pts = [[0,0,0]];
-  S.segs.forEach(s => pts.push(add(pts[pts.length-1], [num(s.dx), num(s.dy), num(s.dz)])));
-  const od = num(S.od);
+  V.forEach(v => pts.push(add(pts[pts.length-1], v)));
   const bends = []; // por vértice interno
   let developed = 0;
-  S.segs.forEach(s => developed += len3([num(s.dx),num(s.dy),num(s.dz)]));
+  V.forEach(v => developed += len3(v));
   for (let i = 1; i < pts.length-1; i++) {
     const a = norm(sub(pts[i], pts[i-1])), b = norm(sub(pts[i+1], pts[i]));
     const th = Math.acos(Math.max(-1, Math.min(1, dot(a,b)))); // deflexão
-    const fac = num(S.segs[i-1].r);
-    let r = fac * od;
+    let r = radiusMM(S.segs[i]);
     let t = th > 1e-6 ? r * Math.tan(th/2) : 0;
     const lim = Math.min(len3(sub(pts[i],pts[i-1])), len3(sub(pts[i+1],pts[i]))) * 0.49;
     if (t > lim) { t = lim; r = th > 1e-6 ? t / Math.tan(th/2) : 0; }
     if (th > 1e-6 && r > 0) developed -= (2*t - r*th);
     bends.push({ i, th, r, t, a, b });
   }
-  return { pts, bends, developed };
+  return { pts, bends, developed, V };
 }
 
 /* ---------------- Desenho SVG ---------------- */
@@ -159,20 +251,20 @@ const T = (x,y,txt,size=2.2,opt="") => P(`<text x="${x.toFixed(2)}" y="${y.toFix
 const L = (x1,y1,x2,y2,w=0.18,extra="") => P(`<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke-width="${w}" ${extra}/>`);
 const R = (x,y,w,h,sw=0.25) => P(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke-width="${sw}"/>`);
 
-function drawFrame(){
-  const H = S.header, {x0,y0,x1,y1,hdr,leftX,botY} = SHEET;
+function drawFrame(V){
+  const LB = S.labels, H = S.header, {x0,y0,x1,y1,hdr,leftX,botY} = SHEET;
   R(4,4,289,202,0.15);
   R(x0,y0,x1-x0,y1-y0,0.35);
   // cabeçalho
   L(x0,hdr,x1,hdr,0.35);
   const cols = [
-    [x0, "ITEM :", H.item, 4], [60, "ISSUE :", H.issue, 3.4], [80, "LINE Nb :", H.line, 3.4], [122, "ID No :", H.idno, 3.4],
-    [168, "WORKING PRESSURE :", H.wp, 3.2], [222, "RESISTANCE TEST|PRESSURE :", H.tp, 3.2], [264, "CONSTRUCTION|CATEGORY :", H.cat, 3.2]
+    [x0, LB.item, H.item, 4], [60, LB.issue, H.issue, 3.4], [80, LB.line, H.line, 3.4], [122, LB.idno, H.idno, 3.4],
+    [168, LB.wp, H.wp, 3.2], [222, LB.tp, H.tp, 3.2], [264, LB.cat, H.cat, 3.2]
   ];
   cols.forEach((c,k) => {
     if (k) L(c[0], y0, c[0], hdr, 0.35);
     const nx = k < cols.length-1 ? cols[k+1][0] : x1;
-    const lab = c[1].split("|");
+    const lab = String(c[1]||"").split("|");
     if (lab.length === 1) {
       T(c[0]+1.5, 18.6, lab[0], 2.1);
       const lw = lab[0].length * 1.25 + 2.5;
@@ -188,9 +280,12 @@ function drawFrame(){
   const bc = [x0, 14, 48, 56, 73, leftX];
   const bh = 31;
   L(x0, bh, leftX, bh, 0.25);
-  [["ITEM",0],["DESCRIPTION",1],["ND",2],["REFERENCE",3]].forEach(([t,i]) => T(i===2 ? (bc[i]+bc[i+1])/2 : bc[i]+0.8, 28.5, t, 1.7, i===2?'text-anchor="middle" font-style="italic"':'font-style="italic"'));
-  T((bc[4]+bc[5])/2, 27, "NET", 1.6, 'text-anchor="middle" font-style="italic"');
-  T((bc[4]+bc[5])/2, 29.6, "LENGTH / NB", 1.6, 'text-anchor="middle" font-style="italic"');
+  [[LB.bomItem,0],[LB.bomDesc,1],[LB.bomNd,2],[LB.bomRef,3],[LB.bomLen,4]].forEach(([t,i]) => {
+    const parts = String(t||"").split("|"), mid = i===2 || i===4;
+    const xx = mid ? (bc[i]+bc[i+1])/2 : bc[i]+0.8, opt = (mid ? 'text-anchor="middle" ' : '') + 'font-style="italic"';
+    if (parts.length === 1) T(xx, 28.5, parts[0], 1.7, opt);
+    else { T(xx, 27, parts[0], 1.6, opt); T(xx, 29.6, parts.slice(1).join(" "), 1.6, opt); }
+  });
   const bomBottom = 128;
   [1,2,3,4].forEach(i => L(bc[i], hdr, bc[i], bomBottom, 0.25));
   let y = 34.5;
@@ -205,40 +300,38 @@ function drawFrame(){
   // bending data
   L(x0, bomBottom, leftX, bomBottom, 0.35);
   const bd = [x0, 13.5, 32, 51, 70, leftX];
-  T((bd[1]+leftX)/2, 132.6, "BENDING DATA", 2.3, 'text-anchor="middle"');
+  T((bd[1]+leftX)/2, 132.6, LB.bendTitle, 2.3, 'text-anchor="middle"');
   L(bd[1], 134.5, leftX, 134.5, 0.25);
-  ["X","Y","Z","R"].forEach((t,i) => T((bd[i+1]+bd[i+2])/2, 138.7, t, 2.6, 'text-anchor="middle"'));
+  [LB.colX,LB.colY,LB.colZ,LB.colR].forEach((t,i) => T((bd[i+1]+bd[i+2])/2, 138.7, t, 2.6, 'text-anchor="middle"'));
   L(x0, 140.5, leftX, 140.5, 0.25);
   L(bd[1], bomBottom, bd[1], 185, 0.25);
   [2,3,4].forEach(i => L(bd[i], 134.5, bd[i], 185, 0.25));
-  P(`<text x="11.6" y="137" font-size="1.9" transform="rotate(-90 11.6 137)" text-anchor="middle">BRANCH</text>`);
-  S.segs.forEach((s,i) => {
+  P(`<text x="11.6" y="137" font-size="1.9" transform="rotate(-90 11.6 137)" text-anchor="middle">${esc(LB.branch)}</text>`);
+  V.forEach((v,i) => {
     const yy = 144 + i*3.4; if (yy > 184) return;
-    T(10.8, yy, "A", 1.6, 'text-anchor="middle"');
-    const v = [num(s.dx), num(s.dy), num(s.dz)];
-    v.forEach((n,k) => T(bd[k+1]+2, yy, Number(n).toFixed(1), 1.6));
-    const isLast = i === S.segs.length-1;
-    if (!isLast && s.r !== "" && s.r != null) T(bd[4]+2, yy, num(s.r).toFixed(2) + "D", 1.6);
+    T(10.8, yy, LB.branchVal, 1.6, 'text-anchor="middle"');
+    v.forEach((n,k) => T(bd[k+1]+2, yy, rnd(n,1).toFixed(1), 1.6));
+    if (i < V.length-1) T(bd[4]+2, yy, fmtR(S.segs[i+1]), 1.6);
   });
   L(x0, 185, leftX, 185, 0.25);
-  if (H.bendAlert) T((x0+leftX)/2, 190, "***BENDING ALERT***", 2.8, 'text-anchor="middle"');
+  if (H.bendAlert) T((x0+leftX)/2, 190, LB.bendAlert, 2.8, 'text-anchor="middle"');
   // rodapé
   L(x0, botY, x1, botY, 0.35);
   const fy = (botY + y1)/2 + 1.2;
-  T(x0+1.5, fy, "PART NAME : " + (H.partName||""), 2.3);
-  L(124, botY, 124, y1, 0.25); T(126, fy, "ISSUE :  " + (H.partIssue||""), 2.3);
-  L(146, botY, 146, y1, 0.25); T(148, fy, "DATE : " + (H.date||""), 2.3);
+  T(x0+1.5, fy, LB.partName + " " + (H.partName||""), 2.3);
+  L(124, botY, 124, y1, 0.25); T(126, fy, LB.partIssue + "  " + (H.partIssue||""), 2.3);
+  L(146, botY, 146, y1, 0.25); T(148, fy, LB.date + " " + (H.date||""), 2.3);
   L(185, botY, 185, y1, 0.25);
   // códigos
   const cx = 196;
   R(cx, botY, 50, 8, 0.25); L(cx, botY+4, cx+50, botY+4, 0.2); L(cx+16, botY, cx+16, y1, 0.2);
-  T(cx+1, botY+2.8, "PAINTING CODE :", 1.25); T(cx+1, botY+6.8, "INSULATION CODE :", 1.25);
+  T(cx+1, botY+2.8, LB.paint, 1.25); T(cx+1, botY+6.8, LB.insul, 1.25);
   T(cx+17, botY+3.2, H.paint, 2); T(cx+17, botY+7.2, H.insul, 2);
   // programa / série / issue
   L(246, botY, 246, y1, 0.25); L(262, botY, 262, y1, 0.25); L(281, botY, 281, y1, 0.25);
-  T(247, botY+2.2, "PROGRAM", 1.2); T(247, botY+6.6, H.program, 1.8);
-  T(263, botY+2.2, "SERIAL NUMBER", 1.2); T(263, botY+6.6, H.serial, 1.5);
-  T(282, botY+2.2, "ISSUE", 1.2); T(285, botY+6.6, H.serialIssue, 1.8, 'text-anchor="middle"');
+  T(247, botY+2.2, LB.program, 1.2); T(247, botY+6.6, H.program, 1.8);
+  T(263, botY+2.2, LB.serial, 1.2); T(263, botY+6.6, H.serial, 1.5);
+  T(282, botY+2.2, LB.serialIssue, 1.2); T(285, botY+6.6, H.serialIssue, 1.8, 'text-anchor="middle"');
 }
 
 function arrowDim(p1, p2, n, d, label){
@@ -258,12 +351,12 @@ function textAlong(a, b, n, label, size, off=1){
   P(`<text x="${m[0].toFixed(2)}" y="${m[1].toFixed(2)}" font-size="${size}" text-anchor="middle" ${base} transform="rotate(${ang.toFixed(2)} ${m[0].toFixed(2)} ${m[1].toFixed(2)})">${esc(label)}</text>`);
 }
 
-function drawIso(){
-  const { pts, bends } = geometry();
+function drawIso(G){
+  const { pts, bends, V } = G;
   const area = { x0: SHEET.leftX + 40, y0: 58, x1: SHEET.x1 - 40, y1: SHEET.botY - 30 };
   // forma projetada (para escala) incluindo triângulos
   const shapes3d = [...pts];
-  S.segs.forEach((s,i) => { const p = pts[i]; shapes3d.push(add(p,[num(s.dx),0,0]), add(p,[num(s.dx),num(s.dy),0])); });
+  V.forEach((d,i) => { const p = pts[i]; shapes3d.push(add(p,[d[0],0,0]), add(p,[d[0],d[1],0])); });
   const proj = shapes3d.map(iso);
   let mnx=Infinity,mny=Infinity,mxx=-Infinity,mxy=-Infinity;
   proj.forEach(([x,y]) => { mnx=Math.min(mnx,x); mny=Math.min(mny,y); mxx=Math.max(mxx,x); mxy=Math.max(mxy,y); });
@@ -276,7 +369,7 @@ function drawIso(){
 
   // triângulos de deslocamento (hachurados)
   S.segs.forEach((s,i) => {
-    const d = [num(s.dx), num(s.dy), num(s.dz)];
+    const d = V[i];
     const nz = d.filter(v => Math.abs(v) > 1e-9).length;
     if (nz < 2) return;
     const p = pts[i], e = pts[i+1];
@@ -407,16 +500,22 @@ function render(){
   P(`<g fill="#000" stroke="#000" font-family="'Arial Narrow','Liberation Sans Narrow',Arial,sans-serif">`);
   // textos não devem ter contorno
   P(`<style>text{stroke:none}</style>`);
-  drawFrame();
+  const g = geometry();
+  drawFrame(g.V);
   if (S.header.obs) T((SHEET.leftX + SHEET.x1)/2, 38, S.header.obs, 2.8, 'text-anchor="middle"');
-  drawIso();
+  drawIso(g);
   drawAxes();
   P(`</g>`);
   document.getElementById("sheet").innerHTML = svgParts.join("\n");
   persist();
-  const g = geometry();
   const el = document.getElementById("devInfo");
-  if (el) el.textContent = `Comprimento desenvolvido (descontando curvas): ${fmt(g.developed,1)} mm  •  Soma dos trechos: ${fmt(S.segs.reduce((s,x)=>s+len3([num(x.dx),num(x.dy),num(x.dz)]),0),1)} mm`;
+  if (el) el.textContent = `Comprimento desenvolvido (descontando curvas): ${fmt(g.developed,1)} mm  •  Soma dos trechos: ${fmt(g.V.reduce((s,v)=>s+len3(v),0),1)} mm`;
+  // resumo calculado em cada linha do editor
+  g.V.forEach((v,i) => {
+    const out = document.getElementById("calc"+i); if (!out) return;
+    const b = g.bends.find(x => x.i === i);
+    out.textContent = `= X ${fmt(v[0],1)}  Y ${fmt(v[1],1)}  Z ${fmt(v[2],1)}  •  L ${fmt(len3(v),1)} mm` + (b ? `  •  curva ${fmt(b.th/DEG,1)}°, R ${fmt(b.r,1)} mm` : "");
+  });
 }
 
 /* ---------------- Editor ---------------- */
@@ -434,26 +533,49 @@ function buildPanel(){
     <td style="width:40px"><input data-p="bom.${i}.nd" value="${esc(b.nd)}"></td>
     <td style="width:96px"><input data-p="bom.${i}.ref" value="${esc(b.ref)}"><input data-p="bom.${i}.len" value="${esc(b.len)}" placeholder="comprimento" style="margin-top:2px"></td>
     <td><button class="rowbtn" data-del="bom" data-i="${i}" title="Remover">×</button></td></tr>`).join("");
-  const segRows = S.segs.map((s,i) => `<tr>
-    <td style="color:#6b7385">${i+1}</td>
-    <td><input type="number" step="any" data-p="segs.${i}.dx" value="${esc(s.dx)}"></td>
-    <td><input type="number" step="any" data-p="segs.${i}.dy" value="${esc(s.dy)}"></td>
-    <td><input type="number" step="any" data-p="segs.${i}.dz" value="${esc(s.dz)}"></td>
-    <td><input type="number" step="any" data-p="segs.${i}.r" value="${esc(s.r)}" ${i===S.segs.length-1?'disabled placeholder="—"':''}></td>
-    <td style="white-space:nowrap"><button class="rowbtn" data-up="${i}" title="Subir">↑</button><button class="rowbtn" data-del="segs" data-i="${i}" title="Remover">×</button></td></tr>`).join("");
+  const ru = S.rUnit === "mm" ? "mm" : "×D";
+  const MODES = { xyz:"Deslocamento X/Y/Z (mm)", pt:"Coordenada do ponto (m)", lra:"Curva: ângulo + raio" };
+  const FIELDS = {
+    xyz: [["dx","ΔX (mm)"],["dy","ΔY (mm)"],["dz","ΔZ (mm)"]],
+    pt:  [["px","X (m)"],["py","Y (m)"],["pz","Z (m)"]],
+    lra: [["ang","Ângulo da curva (°)"],["rot","Rotação (°)"],["len","Comprimento reto (mm)"]]
+  };
+  const segRows = S.segs.map((s,i) => {
+    const m = (s.m === "lra" && i === 0) ? "xyz" : (s.m || "xyz");
+    const opts = Object.entries(MODES).filter(([k]) => !(k === "lra" && i === 0))
+      .map(([k,v]) => `<option value="${k}" ${k===m?"selected":""}>${v}</option>`).join("");
+    const inputs = FIELDS[m].map(([k,lab]) => `<label class="f">${lab}<input type="number" step="any" data-p="segs.${i}.${k}" value="${esc(s[k] ?? "")}"></label>`).join("");
+    const rIn = i === 0 ? "" : `<label class="f">Raio da curva (${ru})<input type="number" step="any" data-p="segs.${i}.r" value="${esc(s.r ?? "")}"></label>`;
+    return `<div class="seg">
+      <div class="seghead"><b>${i === 0 ? "Trecho inicial" : "Curva " + i + " + trecho " + (i+1)}</b>
+        <select data-mode="${i}">${opts}</select>
+        <span><button class="rowbtn" data-up="${i}" title="Subir">↑</button><button class="rowbtn" data-del="segs" data-i="${i}" title="Remover">×</button></span></div>
+      <div class="grid3">${inputs}</div>
+      ${rIn ? `<div class="grid3" style="margin-top:4px">${rIn}</div>` : ""}
+      <div class="calc" id="calc${i}"></div>
+    </div>`;
+  }).join("");
+  const labelRow = (k) => `<div class="pair">${field("labels."+k, LABEL_NAMES[k] + " – rótulo")}${k in S.header ? field("header."+k, "valor") : ""}</div>`;
   panel.innerHTML = `
   <details open><summary>Traçado (Bending Data)</summary>
-    <div class="hint">Cada linha é um trecho reto em mm, como deslocamento em X, Y e Z. R é o raio da curva no fim do trecho, em vezes o diâmetro (D). Eixos: X para baixo/direita, Y para cima/direita, Z para cima.</div>
-    <table class="ed"><thead><tr><th>#</th><th>X</th><th>Y</th><th>Z</th><th>R (×D)</th><th></th></tr></thead><tbody>${segRows}</tbody></table>
+    <div class="hint">Monte o tubo linha a linha. Cada linha pode ser feita de três formas:<br>
+      • <b>Deslocamento X/Y/Z</b> – quanto o trecho anda em cada eixo (mm).<br>
+      • <b>Coordenada do ponto</b> – onde o trecho termina, em coordenadas absolutas (m).<br>
+      • <b>Curva: ângulo + raio</b> – ângulo da curva, rotação e comprimento reto até a próxima curva.<br>
+      Rotação (olhando no sentido do fluxo): 0° = para cima (+Z), 90° = direita, 180° = para baixo, 270° = esquerda. Se o trecho anterior for vertical, 0° aponta para +X.<br>
+      Eixos do desenho: X para baixo/direita, Y para cima/direita, Z para cima.</div>
+    ${segRows}
     <div style="display:flex;gap:6px;flex-wrap:wrap" class="add">
       <button class="rowbtn" data-addseg="+x">+X</button><button class="rowbtn" data-addseg="-x">−X</button>
       <button class="rowbtn" data-addseg="+y">+Y</button><button class="rowbtn" data-addseg="-y">−Y</button>
       <button class="rowbtn" data-addseg="+z">+Z</button><button class="rowbtn" data-addseg="-z">−Z</button>
-      <button class="rowbtn" data-addseg="livre">Trecho livre</button>
+      <button class="rowbtn" data-addseg="lra">+ Curva (ângulo/raio)</button>
+      <button class="rowbtn" data-addseg="pt">+ Ponto (coordenada)</button>
     </div>
     <div class="grid3" style="margin-top:8px">
       ${field("start.x","Início X (m)","","number")}${field("start.y","Início Y (m)","","number")}${field("start.z","Início Z (m)","","number")}
       ${field("od","Diâmetro ext. (mm)","","number")}
+      <label class="f">Raio informado em<select id="rUnit"><option value="D" ${S.rUnit!=="mm"?"selected":""}>vezes o diâmetro (×D)</option><option value="mm" ${S.rUnit==="mm"?"selected":""}>milímetros (mm)</option></select></label>
     </div>
     <div class="info" id="devInfo"></div>
   </details>
@@ -474,20 +596,17 @@ function buildPanel(){
     </div>
   </details>
   <details><summary>Cabeçalho e rodapé</summary>
-    <div class="grid2">
-      ${field("header.item","Item")}${field("header.issue","Issue")}
-      ${field("header.line","Line Nb")}${field("header.idno","ID No")}
-      ${field("header.wp","Working pressure")}${field("header.tp","Resistance test pressure")}
-      ${field("header.cat","Construction category")}${field("header.date","Data")}
-      ${field("header.partName","Part name","full")}
-      ${field("header.partIssue","Issue (rodapé)")}${field("header.paint","Painting code")}
-      ${field("header.insul","Insulation code")}${field("header.program","Program")}
-      ${field("header.serial","Serial number")}${field("header.serialIssue","Issue (série)")}
-      ${field("header.obs","Observação (OBS)","full","textarea")}
-    </div>
+    <div class="hint">Todos os textos da folha podem ser trocados. Use | para quebrar o rótulo em duas linhas.</div>
+    ${["item","issue","line","idno","wp","tp","cat"].map(labelRow).join("")}
+    <div class="hint"><b>Rodapé</b></div>
+    ${["partName","partIssue","date","paint","insul","program","serial","serialIssue"].map(labelRow).join("")}
+    <div class="hint"><b>Tabelas e alerta</b></div>
+    <div class="grid2">${["bomItem","bomDesc","bomNd","bomRef","bomLen","bendTitle","branch","branchVal","colX","colY","colZ","colR","bendAlert"].map(k => field("labels."+k, LABEL_NAMES[k])).join("")}</div>
+    <div class="grid2" style="margin-top:6px">${field("header.obs","Observação (OBS)","full","textarea")}</div>
+    <button class="rowbtn add" data-resetlabels>Restaurar rótulos padrão</button>
   </details>
-  <details><summary>Lista de materiais</summary>
-    <table class="ed"><thead><tr><th>Item</th><th>Descrição</th><th>ND</th><th>Referência / Comprimento</th><th></th></tr></thead><tbody>${bomRows}</tbody></table>
+  <details open><summary>Lista de materiais</summary>
+    ${S.bom.length ? `<table class="ed"><thead><tr><th>Item</th><th>Descrição</th><th>ND</th><th>Referência / Comprimento</th><th></th></tr></thead><tbody>${bomRows}</tbody></table>` : `<div class="hint">Lista em branco. Adicione itens se quiser preenchê-la.</div>`}
     <button class="rowbtn add" data-addbom>+ Adicionar material</button>
   </details>`;
   render();
@@ -503,19 +622,64 @@ panel.addEventListener("input", e => {
   setPath(p, e.target.type === "checkbox" ? e.target.checked : e.target.value);
   clearTimeout(t); t = setTimeout(render, 120);
 });
-panel.addEventListener("change", e => { if (e.target.type === "checkbox") render(); });
+panel.addEventListener("change", e => {
+  if (e.target.type === "checkbox") return render();
+  if (e.target.id === "rUnit") {
+    const to = e.target.value, od = num(S.od) || 1;
+    if (to !== S.rUnit) S.segs.forEach(x => { if (x.r !== "" && x.r != null) x.r = rnd(to === "mm" ? num(x.r)*od : num(x.r)/od, 3); });
+    S.rUnit = to; return buildPanel();
+  }
+  if (e.target.dataset.mode !== undefined) { setMode(+e.target.dataset.mode, e.target.value); buildPanel(); }
+});
+/* troca o modo de uma linha mantendo a geometria atual */
+function setMode(i, m){
+  const V = resolve(), s = S.segs[i];
+  let cur = [0,0,0]; for (let k = 0; k <= i; k++) cur = add(cur, V[k]);
+  if (m === "xyz") Object.assign(s, { dx:rnd(V[i][0],2), dy:rnd(V[i][1],2), dz:rnd(V[i][2],2) });
+  else if (m === "pt") Object.assign(s, { px:rnd(num(S.start.x)+cur[0]/1000,4), py:rnd(num(S.start.y)+cur[1]/1000,4), pz:rnd(num(S.start.z)+cur[2]/1000,4) });
+  else if (m === "lra") {
+    let k = i-1; while (k >= 0 && len3(V[k]) < 1e-9) k--;
+    Object.assign(s, lraFrom(k >= 0 ? norm(V[k]) : [1,0,0], V[i]));
+  }
+  // linhas seguintes em modo "lra" dependem da direção: preservar a geometria delas também
+  const keep = V.map(v => v.slice());
+  s.m = m;
+  for (let j = i+1; j < S.segs.length; j++) if (S.segs[j].m === "lra") {
+    const prev = keep[j-1]; Object.assign(S.segs[j], lraFrom(norm(prev), keep[j]));
+  }
+}
+const defR = () => S.rUnit === "mm" ? rnd(2.5*num(S.od),1) : 2.5;
 panel.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.del) { S[b.dataset.del].splice(+b.dataset.i, 1); if (!S[b.dataset.del].length && b.dataset.del==="segs") S.segs.push({dx:100,dy:0,dz:0,r:""}); }
-  else if (b.dataset.up) { const i = +b.dataset.up; if (i>0) [S.segs[i-1], S.segs[i]] = [S.segs[i], S.segs[i-1]]; }
+  if (b.dataset.del) {
+    const keep = resolve();
+    S[b.dataset.del].splice(+b.dataset.i, 1);
+    if (b.dataset.del === "segs") {
+      if (!S.segs.length) S.segs.push({ m:"xyz", dx:100, dy:0, dz:0, r:"" });
+      if (S.segs[0].m === "lra") { const v = keep[+b.dataset.i === 0 ? 1 : 0]; Object.assign(S.segs[0], { m:"xyz", dx:rnd(v[0],2), dy:rnd(v[1],2), dz:rnd(v[2],2) }); }
+      S.segs[0].r = "";
+    }
+  }
+  else if (b.dataset.up) {
+    const i = +b.dataset.up; if (i < 1) return;
+    const V = resolve();
+    [S.segs[i-1], S.segs[i]] = [S.segs[i], S.segs[i-1]];
+    [S.segs[i-1], S.segs[i]].forEach((x,k) => { const v = V[k ? i-1 : i]; Object.assign(x, { m:"xyz", dx:rnd(v[0],2), dy:rnd(v[1],2), dz:rnd(v[2],2) }); });
+    const r0 = S.segs[i-1].r; S.segs[i-1].r = S.segs[i].r; S.segs[i].r = r0;
+    if (i-1 === 0) { if (S.segs[1].r === "" || S.segs[1].r == null) S.segs[1].r = defR(); S.segs[0].r = ""; }
+  }
   else if (b.dataset.addseg) {
-    const m = b.dataset.addseg, s = { dx:0, dy:0, dz:0, r:"" };
-    if (m === "livre") Object.assign(s, { dx:100, dy:100, dz:0 });
+    const m = b.dataset.addseg, s = { m:"xyz", dx:0, dy:0, dz:0, r: S.segs.length ? defR() : "" };
+    if (m === "lra") Object.assign(s, { m:"lra", ang:90, rot:0, len:100 });
+    else if (m === "pt") {
+      const V = resolve(); const cur = V.reduce((a,v)=>add(a,v),[0,0,0]);
+      Object.assign(s, { m:"pt", px:rnd(num(S.start.x)+(cur[0]+100)/1000,4), py:rnd(num(S.start.y)+cur[1]/1000,4), pz:rnd(num(S.start.z)+cur[2]/1000,4) });
+    }
     else s["d"+m[1]] = m[0] === "-" ? -100 : 100;
-    if (S.segs.length && (S.segs[S.segs.length-1].r === "" || S.segs[S.segs.length-1].r == null)) S.segs[S.segs.length-1].r = 2.5;
     S.segs.push(s);
   }
   else if ("addbom" in b.dataset) S.bom.push({ item:String(S.bom.length+1), desc:"", nd:"", ref:"", len:"" });
+  else if ("resetlabels" in b.dataset) S.labels = clone(LABELS);
   else return;
   buildPanel();
 });
@@ -545,11 +709,11 @@ document.getElementById("bPDF").onclick = () => window.print();
 document.getElementById("bSalvar").onclick = () => download(baseName()+".json", new Blob([JSON.stringify(S, null, 2)], { type:"application/json" }));
 document.getElementById("fAbrir").onchange = e => {
   const f = e.target.files[0]; if (!f) return;
-  f.text().then(txt => { try { S = Object.assign(clone(VAZIO), JSON.parse(txt)); buildPanel(); } catch(err) { alert("Arquivo inválido."); } });
+  f.text().then(txt => { try { S = normalize(JSON.parse(txt)); buildPanel(); } catch(err) { alert("Arquivo inválido."); } });
   e.target.value = "";
 };
-document.getElementById("bNovo").onclick = () => { if (confirm("Começar um isométrico em branco? O atual será substituído (salve antes, se precisar).")) { S = clone(VAZIO); buildPanel(); } };
-document.getElementById("bExemplo").onclick = () => { if (confirm("Carregar o exemplo? O atual será substituído.")) { S = clone(EXEMPLO); buildPanel(); } };
+document.getElementById("bNovo").onclick = () => { if (confirm("Começar um isométrico em branco? O atual será substituído (salve antes, se precisar).")) { S = normalize(clone(VAZIO)); buildPanel(); } };
+document.getElementById("bExemplo").onclick = () => { if (confirm("Carregar o exemplo? O atual será substituído.")) { S = normalize(clone(EXEMPLO)); buildPanel(); } };
 
 buildPanel();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
