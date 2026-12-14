@@ -60,6 +60,13 @@
   .errbox.ok { display:block; background:#edf7ee; border:1px solid #bfe0c3; color:#2e7d32; }
   .errbox div { margin:2px 0; }
   .errbox .w { color:var(--warn); }
+  .seg { border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:6px 0; background:#fafbfc; }
+  .seg.p0 { background:#f3f6fa; }
+  .seghead { display:flex; gap:6px; align-items:center; margin-bottom:4px; }
+  .seghead b { font-size:12px; }
+  .seg .muted { font-size:11px; color:var(--muted); }
+  .seg .calc { font-size:11px; color:var(--muted); margin-top:3px; }
+  .seg.srcpt .lg input:not(.err), .seg.srcpt .lg select:not(.err), .seg:not(.srcpt):not(.p0) .pt input:not(.err) { color:#8a93a3; font-style:italic; background:#f6f7f9; }
   .pair { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:4px 0; }
   .endbox { border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:6px 0; background:#fafbfc; }
   .endbox b { font-size:12px; }
@@ -250,7 +257,7 @@ const LABEL_NAMES = {
   partName:"Part name", partIssue:"Issue (rodapé)", date:"Data", paint:"Painting code", insul:"Insulation code",
   program:"Program", serial:"Serial number", serialIssue:"Issue (série)"
 };
-const blankSeg = () => ({ dx:"", dy:"", dz:"", ang:"" });
+const blankSeg = () => ({ src:"lg", len:"", ang:"", to:"" });
 const blankEnd = () => ({ balao:"", tag:"", bra:false, coords:true, conn:{ tipo:"", lib:"", p:{} } });
 const EXEMPLO = {
   header: { item:"P4125576", issue:"A1", line:"P0115705", idno:"KT50686R1", wp:"205.0 Bar", tp:"310.0 Bar", cat:"A",
@@ -263,17 +270,17 @@ const EXEMPLO = {
   od:14, rD:2.5, lmin:"",
   start:{ x:67.981, y:1.125, z:4.845 },
   segs:[
-    { dx:-114, dy:0, dz:0, ang:"" },
-    { dx:-2, dy:98.2, dz:193, ang:"" },
-    { dx:80.6, dy:-40, dz:69.5, ang:"" },
-    { dx:0, dy:-106.7, dz:-61.6, ang:"" }
+    { src:"pt", x:67867, y:1125, z:4845 },
+    { src:"pt", x:67865, y:1223.2, z:5038 },
+    { src:"pt", x:67945.6, y:1183.2, z:5107.5 },
+    { src:"pt", x:67945.6, y:1076.5, z:5045.9 }
   ],
   ends:{
     ini:{ balao:"1", tag:"P4125576#003", bra:true, coords:true, conn:{ tipo:"bra", lib:"", p:{} } },
     fim:{ balao:"2", tag:"P4125576#005", bra:false, coords:true, conn:{ tipo:"bra", lib:"", p:{} } }
   },
-  opts:{ bendLabels:true, legDims:true, hatch:true },
-  v:3
+  opts:{ bendLabels:true, legDims:true, hatch:true, ptNums:false, ptCoords:false },
+  v:4
 };
 const VAZIO = {
   header:{ item:"", issue:"", line:"", idno:"", wp:"", tp:"", cat:"", partName:"", partIssue:"", date:"", paint:"", insul:"",
@@ -282,8 +289,8 @@ const VAZIO = {
   start:{ x:"", y:"", z:"" },
   segs:[blankSeg()],
   ends:{ ini:blankEnd(), fim:blankEnd() },
-  opts:{ bendLabels:true, legDims:true, hatch:true },
-  v:3
+  opts:{ bendLabels:true, legDims:true, hatch:true, ptNums:true, ptCoords:true },
+  v:4
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 const STORE_KEY = "isometrico.v1", LIB_KEY = "isometrico.lib";
@@ -352,15 +359,23 @@ function legacyVectors(o){ // versão 2 (modos xyz / ponto / ângulo)
 }
 function normalize(o){
   o = o || {};
-  if (o.v !== 3 && Array.isArray(o.segs)) {
+  if (o.v !== 3 && o.v !== 4 && Array.isArray(o.segs)) {
     const od = num(o.od) || 14;
     const firstR = o.segs.find(x => !isBlank(x.r));
     let rD = firstR ? num(firstR.r) : 2.5;
     if (o.v === 2 && o.rUnit === "mm") rD = rD / od;
     const V = o.v === 2 ? legacyVectors(o) : o.segs.map(s => [num(s.dx), num(s.dy), num(s.dz)]);
     o.segs = V.map(v => ({ dx:rnd(v[0],2), dy:rnd(v[1],2), dz:rnd(v[2],2), ang:"" }));
-    o.rD = rnd(rD,3);
+    o.rD = rnd(rD,3); o.v = 3;
     ["ini","fim"].forEach(k => { if (o.ends?.[k]) o.ends[k].conn = o.ends[k].conn || { tipo:"", lib:"", p:{} }; });
+  }
+  if (o.v === 3 && Array.isArray(o.segs)) { // versão 3: deslocamentos X/Y/Z -> pontos
+    let cur = [num(o.start?.x)*1000, num(o.start?.y)*1000, num(o.start?.z)*1000];
+    o.segs = o.segs.map(x => {
+      if (isBlank(x.dx) && isBlank(x.dy) && isBlank(x.dz)) return blankSeg();
+      cur = add(cur, [num(x.dx), num(x.dy), num(x.dz)]);
+      return { src:"pt", x:rnd(cur[0],3), y:rnd(cur[1],3), z:rnd(cur[2],3) };
+    });
   }
   const base = clone(VAZIO);
   const n = Object.assign(base, o);
@@ -372,9 +387,9 @@ function normalize(o){
   ["ini","fim"].forEach(k => { const c = n.ends[k].conn = Object.assign({ tipo:"", lib:"", p:{} }, n.ends[k].conn || {}); c.p = c.p || {}; });
   if (!Array.isArray(n.bom)) n.bom = [];
   if (!Array.isArray(n.segs) || !n.segs.length) n.segs = [blankSeg()];
-  n.segs = n.segs.map(s => ({ dx:s.dx ?? "", dy:s.dy ?? "", dz:s.dz ?? "", ang:s.ang ?? "" }));
-  if (isBlank(n.rD)) n.rD = 2.5;
-  n.v = 3;
+  n.segs = n.segs.map(x => x.src === "pt" ? { src:"pt", x:x.x ?? "", y:x.y ?? "", z:x.z ?? "" }
+                                           : { src:"lg", len:x.len ?? "", ang:x.ang ?? "", to:x.to ?? "", ...(x.u ? { u:x.u } : {}) });
+  n.v = 4;
   return n;
 }
 let S, LIB;
@@ -385,13 +400,67 @@ function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } 
 function persistLib(){ try { localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); } catch(e) {} }
 
 /* ---------------- Geometria + validação ---------------- */
-const segBlank = s => isBlank(s.dx) && isBlank(s.dy) && isBlank(s.dz);
+const AX = { "+X":[1,0,0], "-X":[-1,0,0], "+Y":[0,1,0], "-Y":[0,-1,0], "+Z":[0,0,1], "-Z":[0,0,-1] };
+const AX_LABEL = { "+X":"+X", "-X":"−X", "+Y":"+Y", "-Y":"−Y", "+Z":"+Z (sobe)", "-Z":"−Z (desce)" };
+const axisOf = d => { for (const k in AX) if (dot(AX[k], d) > 0.99999) return k; return "livre"; };
+const startMM = () => [num(S.start.x)*1000, num(S.start.y)*1000, num(S.start.z)*1000];
+/* Resolve cada linha: "lg" = comprimento + grau + para onde curvar; "pt" = coordenada do ponto final (mm).
+   Retorna vetores (mm), pontos absolutos e, para cada linha, os valores equivalentes da outra forma. */
+function resolveSegs(){
+  const st = startMM(); let cur = [0,0,0], dp = null;
+  const rows = [], V = [], info = [], issues = [];
+  const issue = (i, fields, msg, lvl="err") => issues.push({ lvl, rows:[i], fields, msg });
+  S.segs.forEach((s,i) => {
+    const inf = info[i] = { blank:true };
+    let v = null;
+    if (s.src === "pt") {
+      if (isBlank(s.x) && isBlank(s.y) && isBlank(s.z)) return;
+      v = sub([num(s.x), num(s.y), num(s.z)], add(st, cur));
+    } else {
+      if (isBlank(s.len)) { if (!isBlank(s.to) || !isBlank(s.ang)) issue(i, ["len"], `Trecho ${i+1}: informe o comprimento.`, "warn"); return; }
+      const Lg = num(s.len);
+      const pick = () => AX[s.to] || (s.to === "livre" && Array.isArray(s.u) ? norm(s.u) : null);
+      if (!dp) {
+        const d = pick();
+        if (!d) { issue(i, ["to"], `Trecho ${i+1}: escolha a direção do primeiro trecho (+X, −Y, +Z…).`); return; }
+        v = mul(d, Lg);
+      } else {
+        const g = isBlank(s.ang) ? 90 : num(s.ang);
+        if (g < 0 || g >= 180) { issue(i, ["ang"], `Trecho ${i+1}: o grau da curva deve ficar entre 0° e 179°.`); return; }
+        if (g < 1e-9) v = mul(dp, Lg);
+        else {
+          const T = pick();
+          if (!T) { issue(i, ["to"], `Trecho ${i+1}: escolha para onde a curva de ${fmt(g,1)}° vai (+X, −Y, +Z…).`); return; }
+          const u0 = sub(T, mul(dp, dot(T, dp)));
+          if (len3(u0) < 1e-6) { issue(i, ["to"], `Trecho ${i+1}: "${AX_LABEL[s.to] || s.to}" é a mesma direção do trecho anterior (ou a oposta). Escolha para onde curvar.`); return; }
+          v = mul(norm(add(mul(dp, Math.cos(g*DEG)), mul(norm(u0), Math.sin(g*DEG)))), Lg);
+        }
+      }
+    }
+    v = v.map(n => rnd(n, 4));
+    const prevDir = dp;
+    rows.push(i); V.push(v); cur = add(cur, v);
+    inf.blank = false; inf.v = v; inf.P = add(st, cur); inf.len = len3(v);
+    if (len3(v) > 1e-9) {
+      const d = norm(v);
+      if (!prevDir) { inf.ang = null; inf.to = axisOf(d); inf.u = d; }
+      else {
+        const a = Math.acos(Math.max(-1, Math.min(1, dot(prevDir, d))));
+        inf.ang = a / DEG;
+        const u0 = sub(d, mul(prevDir, Math.cos(a)));
+        if (len3(u0) > 1e-9) { const u = norm(u0); inf.to = axisOf(u); inf.u = u; } else { inf.to = ""; inf.u = null; }
+      }
+      dp = d;
+    }
+  });
+  return { rows, V, info, issues };
+}
 function geometry(){
-  const rows = [], V = [];
-  S.segs.forEach((s,i) => { if (!segBlank(s)) { rows.push(i); V.push([num(s.dx), num(s.dy), num(s.dz)]); } });
+  const R = resolveSegs();
+  const { rows, V } = R;
   const pts = [[0,0,0]];
   V.forEach(v => pts.push(add(pts[pts.length-1], v)));
-  const od = num(S.od), R0 = num(S.rD) * od;
+  const od = num(S.od), R0 = Math.max(0, num(S.rD)) * od;
   const bends = [];
   let developed = 0;
   V.forEach(v => developed += len3(v));
@@ -407,47 +476,35 @@ function geometry(){
     if (th > 1e-6 && r > 0) developed -= (2*t - r*th);
     bends.push({ i, th, r, t, t0, a, b });
   }
-  return { pts, bends, developed, V, rows, od };
+  return { pts, bends, developed, V, rows, od, info:R.info, issues:R.issues };
 }
+const srcFields = i => S.segs[i]?.src === "pt" ? ["x","y","z"] : ["len"];
 function validate(G){
-  const errs = [];
+  const errs = [...G.issues];
   const { V, rows, bends, pts, od } = G;
   const lmin = num(S.lmin);
   const n = V.length;
   const push = (lvl, rowList, fields, msg) => errs.push({ lvl, rows:rowList, fields, msg });
-  const XYZ = ["dx","dy","dz"];
-  // trechos sem comprimento
-  V.forEach((v,k) => { if (len3(v) < 1e-9) push("err", [rows[k]], XYZ, `Trecho ${rows[k]+1}: sem comprimento (X, Y e Z iguais a zero).`); });
-  // curvas
+  V.forEach((v,k) => { if (len3(v) < 1e-9) push("err", [rows[k]], srcFields(rows[k]), `Trecho ${rows[k]+1}: sem comprimento (o ponto final é igual ao anterior).`); });
   bends.forEach((b,j) => {
     const ra = rows[j], rb = rows[j+1];
     if (len3(V[j]) < 1e-9 || len3(V[j+1]) < 1e-9) return;
-    if (b.th > Math.PI - 0.5*DEG) push("err", [ra, rb], XYZ, `Trechos ${ra+1} e ${rb+1}: curva de retorno (180°) – impossível de curvar.`);
-    else if (b.th < 0.05*DEG) push("warn", [rb], XYZ, `Trechos ${ra+1} e ${rb+1} estão alinhados: não há curva entre eles (podem ser um trecho só).`);
+    if (b.th > Math.PI - 0.5*DEG) push("err", [rb], srcFields(rb), `Trechos ${ra+1} e ${rb+1}: o tubo volta sobre si mesmo (180°).`);
+    else if (b.th < 0.05*DEG) push("warn", [rb], srcFields(rb), `Trechos ${ra+1} e ${rb+1} estão alinhados: não há curva entre eles (podem ser um trecho só).`);
   });
-  // grau informado
-  S.segs.forEach((s,i) => {
-    if (isBlank(s.ang) || segBlank(s)) return;
-    const k = rows.indexOf(i);
-    if (k === n-1) { push("err", [i], ["ang"], `Trecho ${i+1}: informou ${fmt(num(s.ang),1)}°, mas não há curva depois do último trecho.`); return; }
-    const calc = bends[k].th / DEG;
-    if (Math.abs(calc - num(s.ang)) > 0.5) push("err", [i], ["ang"], `Trecho ${i+1}: grau informado ${fmt(num(s.ang),1)}° não confere com as coordenadas (${fmt(calc,1)}°).`);
-  });
-  // espaço entre curvas
-  V.forEach((v,k) => {
+  if (num(S.rD) > 0) V.forEach((v,k) => {
     const L = len3(v); if (L < 1e-9) return;
     const tS = k > 0 ? bends[k-1].t0 : 0, tE = k < n-1 ? bends[k].t0 : 0;
     const need = tS + tE + lmin;
     if (L + 1e-6 < need) {
       const parts = [];
       if (tS) parts.push(`curva anterior ${fmt(tS,1)}`); if (tE) parts.push(`próxima curva ${fmt(tE,1)}`); if (lmin) parts.push(`reta mínima ${fmt(lmin,1)}`);
-      push("err", [rows[k]], XYZ, `Trecho ${rows[k]+1}: espaço insuficiente – precisa de ${fmt(need,1)} mm (${parts.join(" + ")}), tem ${fmt(L,1)} mm.`);
+      push("err", [rows[k]], srcFields(rows[k]), `Trecho ${rows[k]+1}: reta curta demais para curvar – precisa de ${fmt(need,1)} mm (${parts.join(" + ")}), tem ${fmt(L,1)} mm.`);
     }
   });
-  // interferência entre trechos não vizinhos
   for (let a = 0; a < n; a++) for (let b = a+2; b < n; b++) {
     const d = segDist(pts[a], pts[a+1], pts[b], pts[b+1]);
-    if (d < od - 1e-6) push("err", [rows[a], rows[b]], XYZ, `Interferência entre os trechos ${rows[a]+1} e ${rows[b]+1}: eixos a ${fmt(d,1)} mm (diâmetro ${fmt(od,1)} mm).`);
+    if (d < od - 1e-6) push("err", [rows[a], rows[b]], [], `Interferência entre os trechos ${rows[a]+1} e ${rows[b]+1}: eixos a ${fmt(d,1)} mm (diâmetro ${fmt(od,1)} mm).`);
   }
   if (num(S.od) <= 0) push("err", [], [], "Informe o diâmetro externo do tubo.");
   return errs;
@@ -647,7 +704,7 @@ function drawFrame(V){
     const yy = 144 + i*3.4; if (yy > 184) return;
     T(10.8, yy, LB.branchVal, 1.6, 'text-anchor="middle"');
     v.forEach((n,k) => T(bd[k+1]+2, yy, rnd(n,1).toFixed(1), 1.6));
-    if (i < V.length-1) T(bd[4]+2, yy, num(S.rD).toFixed(2) + "D", 1.6);
+    if (i < V.length-1 && num(S.rD) > 0) T(bd[4]+2, yy, num(S.rD).toFixed(2) + "D", 1.6);
   });
   L(x0, 185, leftX, 185, 0.25);
   if (H.bendAlert) T((x0+leftX)/2, 190, LB.bendAlert, 2.8, 'text-anchor="middle"');
@@ -736,17 +793,9 @@ function drawIso(G, errRows){
     }
   });
 
-  const path = [sc(pts[0])];
-  bends.forEach(bd => {
-    const P0 = pts[bd.i];
-    const pA = sub(P0, mul(bd.a, bd.t)), pB = add(P0, mul(bd.b, bd.t));
-    for (let j = 0; j <= 12; j++) {
-      const u = j/12;
-      path.push(sc(add(add(mul(pA,(1-u)*(1-u)), mul(P0, 2*u*(1-u))), mul(pB, u*u))));
-    }
-  });
-  path.push(sc(pts[pts.length-1]));
-  P(`<polyline points="${path.map(v=>v.map(n=>n.toFixed(2)).join(",")).join(" ")}" fill="none" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/>`);
+  // desenho unifilar: linha reta de ponto a ponto (sem representar o raio)
+  const path = pts.map(sc);
+  P(`<polyline points="${path.map(v=>v.map(n=>n.toFixed(2)).join(",")).join(" ")}" fill="none" stroke-width="0.9" stroke-linejoin="miter" stroke-linecap="butt"/>`);
 
   V.forEach((v,i) => {
     const a = sc(pts[i]), b = sc(pts[i+1]);
@@ -756,16 +805,25 @@ function drawIso(G, errRows){
     arrowDim(a, b, n, 6.5, fmt(L3));
   });
 
-  if (S.opts.bendLabels) bends.forEach(bd => {
-    if (bd.th < 1e-6) return;
+  // pontos intermediários: nº do ponto, grau da curva e coordenadas
+  bends.forEach(bd => {
+    const lines = [];
+    const abs = [num(S.start.x) + pts[bd.i][0]/1000, num(S.start.y) + pts[bd.i][1]/1000, num(S.start.z) + pts[bd.i][2]/1000];
+    if (S.opts.ptNums) lines.push("P" + bd.i);
+    if (S.opts.bendLabels && bd.th > 1e-6) lines.push(fmt(bd.th/DEG,1) + "°");
+    if (S.opts.ptCoords) ["X","Y","Z"].forEach((ax,j) => lines.push(ax + fmtSigned(abs[j],3) + "M"));
+    else if (S.opts.bendLabels) lines.push("Z" + fmtSigned(abs[2],3) + "M");
+    if (!lines.length) return;
     const p = sc(pts[bd.i]);
-    const n = away(p, [-0.6, -0.8]);
-    const q = [p[0] + n[0]*10, p[1] + n[1]*8];
+    const a = sc(pts[bd.i-1]), c = sc(pts[bd.i+1]);
+    const ua = norm([a[0]-p[0], a[1]-p[1], 0]), uc = norm([c[0]-p[0], c[1]-p[1], 0]);
+    const bis = [ua[0]+uc[0], ua[1]+uc[1], 0];
+    const nb = len3(bis) > 1e-6 ? norm([-bis[0], -bis[1], 0]) : [-uc[1], uc[0], 0];
+    const q = [p[0] + nb[0]*7, p[1] + nb[1]*6];
     L(p[0], p[1], q[0], q[1], 0.13, 'marker-start="url(#dot)"');
-    const z = num(S.start.z) + pts[bd.i][2]/1000;
-    const anchor = q[0] < p[0] ? "end" : "start";
-    T(q[0] + (anchor==="end"?-0.6:0.6), q[1]-2.6, fmt(bd.th/DEG,1) + "°", 2.1, `text-anchor="${anchor}"`);
-    T(q[0] + (anchor==="end"?-0.6:0.6), q[1]+0.2, "Z" + fmtSigned(z,3) + "M", 2.1, `text-anchor="${anchor}"`);
+    const anchor = q[0] < p[0] ? "end" : "start", dx = anchor === "end" ? -0.6 : 0.6;
+    const y0 = nb[1] < 0 ? q[1] - (lines.length-1)*2.5 : q[1] + 1.6;
+    lines.forEach((t,j) => { const b = j === 0 && S.opts.ptNums; T(q[0] + dx, y0 + j*2.5, t, b ? 2.2 : 2, `text-anchor="${anchor}"` + (b ? ' font-weight="bold"' : '')); });
   });
 
   const endInfo = (which) => {
@@ -796,12 +854,14 @@ function drawIso(G, errRows){
       P(`<polygon points="${[[bx-4,by],[bx-2.6,by-1.8],[bx+2.6,by-1.8],[bx+4,by],[bx+2.6,by+1.8],[bx-2.6,by+1.8]].map(v=>v.map(n=>n.toFixed(2)).join(",")).join(" ")}" fill="#fff" stroke-width="0.2"/>`);
       T(bx, by+0.75, "BRA", 2, 'text-anchor="middle"');
     }
-    if (E.coords) {
+    if (E.coords || S.opts.ptNums) {
       const abs = [num(S.start.x) + pts[idx][0]/1000, num(S.start.y) + pts[idx][1]/1000, num(S.start.z) + pts[idx][2]/1000];
       const cx = p[0] + dir[0]*7 - perp[0]*3, cy = p[1] + dir[1]*7 - perp[1]*3 + 4;
       const anchor = dir[0] >= 0 ? "start" : "end";
       L(p[0], p[1], cx, cy - 2.6, 0.13);
-      ["X","Y","Z"].forEach((ax,j) => T(cx, cy + j*2.6, ax + fmtSigned(abs[j],3).replace(/^([+-])/, "$1 ") + "M", 2, `text-anchor="${anchor}"`));
+      let j0 = 0;
+      if (S.opts.ptNums) { T(cx, cy, "P" + idx, 2.2, `text-anchor="${anchor}" font-weight="bold"`); j0 = 1; }
+      if (E.coords) ["X","Y","Z"].forEach((ax,j) => T(cx, cy + (j+j0)*2.6, ax + fmtSigned(abs[j],3).replace(/^([+-])/, "$1 ") + "M", 2, `text-anchor="${anchor}"`));
     }
   };
   endInfo("ini"); if (pts.length > 1) endInfo("fim");
@@ -843,32 +903,48 @@ function render(){
 }
 
 function showValidation(g, errs){
-  // limpa marcações
-  panel.querySelectorAll("input.err, input.warn").forEach(el => el.classList.remove("err","warn"));
-  errs.forEach(e => e.rows.forEach(r => e.fields.forEach(f => {
-    const el = panel.querySelector(`[data-p="segs.${r}.${f}"]`);
+  panel.querySelectorAll("input.err, input.warn, select.err, select.warn").forEach(el => el.classList.remove("err","warn"));
+  errs.forEach(e => e.rows.forEach(r => (e.fields.length ? e.fields : srcFields(r)).forEach(f => {
+    const el = panel.querySelector(`[data-s="${r}.${f}"]`);
     if (el && !(e.lvl === "warn" && el.classList.contains("err"))) el.classList.add(e.lvl === "err" ? "err" : "warn");
   })));
   const box = document.getElementById("errBox");
   if (box) {
-    if (!g.V.length) { box.className = "errbox"; box.innerHTML = ""; }
+    if (!g.V.length && !errs.length) { box.className = "errbox"; box.innerHTML = ""; }
     else if (errs.length) { box.className = "errbox show"; box.innerHTML = errs.map(e => `<div class="${e.lvl==="warn"?"w":""}">${e.lvl==="warn"?"⚠":"✖"} ${esc(e.msg)}</div>`).join(""); }
     else { box.className = "errbox ok"; box.innerHTML = "✔ Traçado sem conflitos."; }
   }
-  // grau calculado como sugestão e resumo por linha
+  // mostra a forma equivalente de cada linha (sem mexer no campo que está sendo digitado)
+  const act = document.activeElement;
+  const put = (key, val) => { const el = panel.querySelector(`[data-s="${key}"]`); if (el && el !== act) el.value = val; };
+  const st = startMM();
+  ["x","y","z"].forEach((k,j) => put("P0." + k, isBlank(S.start[k]) ? "" : rnd(st[j],3)));
   S.segs.forEach((s,i) => {
-    const k = g.rows.indexOf(i);
-    const angEl = panel.querySelector(`[data-p="segs.${i}.ang"]`);
+    const inf = g.info[i] || { blank:true };
+    const row = panel.querySelector(`[data-row="${i}"]`); if (!row) return;
+    const first = g.rows.length ? i <= g.rows[0] : true;
+    row.querySelector(".lblTo").textContent = first ? "Direção" : "Curvar para";
+    const angEl = panel.querySelector(`[data-s="${i}.ang"]`);
+    if (angEl) { angEl.disabled = first; angEl.placeholder = first ? "—" : "90"; }
+    row.classList.toggle("srcpt", s.src === "pt");
     const calc = document.getElementById("calc"+i);
-    if (k < 0) { if (angEl) { angEl.placeholder = ""; angEl.disabled = false; } if (calc) calc.textContent = "trecho em branco – não entra no desenho"; return; }
-    const b = g.bends[k];
-    if (angEl) { angEl.placeholder = b ? fmt(b.th/DEG,1) : "—"; angEl.disabled = !b && isBlank(s.ang); }
-    if (calc) calc.textContent = `L ${fmt(len3(g.V[k]),1)} mm` + (b ? `  •  curva no fim: ${fmt(b.th/DEG,1)}°` : "  •  último trecho");
+    if (inf.blank) { if (calc) calc.textContent = "em branco – não entra no desenho"; return; }
+    const P = inf.P.map(n => rnd(n, 2));
+    if (s.src === "pt") {
+      put(i + ".len", rnd(inf.len, 2));
+      put(i + ".ang", inf.ang == null ? "" : rnd(inf.ang, 2));
+      const sel = panel.querySelector(`[data-s="${i}.to"]`);
+      if (sel && sel !== act) { sel.querySelector('option[value="livre"]').hidden = inf.to !== "livre"; sel.value = inf.to || ""; }
+    } else {
+      put(i + ".x", P[0]); put(i + ".y", P[1]); put(i + ".z", P[2]);
+    }
+    if (calc) calc.textContent = s.src === "pt" ? "definido pelas coordenadas do ponto (comprimento e curva calculados)" : "definido pelo comprimento e curva (coordenadas calculadas)";
   });
   const el = document.getElementById("devInfo");
   if (el) {
     const eI = connE(S.ends.ini.conn), eF = connE(S.ends.fim.conn);
-    let txt = `Raio de curvamento: ${fmt(num(S.rD)*num(S.od),1)} mm  •  Comprimento desenvolvido: ${fmt(g.developed,1)} mm`;
+    let txt = num(S.rD) > 0 ? `Raio de curvamento: ${fmt(num(S.rD)*num(S.od),1)} mm  •  Comprimento desenvolvido: ${fmt(g.developed,1)} mm`
+                            : `Soma dos trechos: ${fmt(g.developed,1)} mm (sem raio informado)`;
     if (S.ends.ini.conn.tipo || S.ends.fim.conn.tipo) txt += `  •  Comprimento de corte (com conexões): ${fmt(g.developed + eI + eF,1)} mm (ajustes ${fmtSigned(eI,1)} / ${fmtSigned(eF,1)})`;
     el.textContent = txt;
   }
@@ -913,38 +989,56 @@ function buildPanel(){
     <td style="width:40px"><input data-p="bom.${i}.nd" value="${esc(b.nd)}"></td>
     <td style="width:96px"><input data-p="bom.${i}.ref" value="${esc(b.ref)}" placeholder="referência"><input data-p="bom.${i}.len" value="${esc(b.len)}" placeholder="comprimento" style="margin-top:2px"></td>
     <td><button class="rowbtn" data-del="bom" data-i="${i}" title="Remover">×</button></td></tr>`).join("");
-  const segRows = S.segs.map((s,i) => `<tr>
-    <td class="n">${i+1}</td>
-    <td><input type="number" step="any" data-p="segs.${i}.dx" value="${esc(s.dx)}"></td>
-    <td><input type="number" step="any" data-p="segs.${i}.dy" value="${esc(s.dy)}"></td>
-    <td><input type="number" step="any" data-p="segs.${i}.dz" value="${esc(s.dz)}"></td>
-    <td><input type="number" step="any" data-p="segs.${i}.ang" value="${esc(s.ang)}"></td>
-    <td style="white-space:nowrap"><button class="rowbtn" data-ins="${i}" title="Inserir trecho antes">+</button><button class="rowbtn" data-del="segs" data-i="${i}" title="Remover">×</button></td></tr>
-    <tr class="calc"><td></td><td colspan="5" id="calc${i}"></td></tr>`).join("");
+  const toOpts = cur => `<option value="">—</option>` + Object.keys(AX).map(k => `<option value="${k}" ${cur===k?"selected":""}>${AX_LABEL[k]}</option>`).join("") + `<option value="livre" ${cur==="livre"?"selected":""} ${cur==="livre"?"":"hidden"}>livre (inclinado)</option>`;
+  const num_ = (key, val, ph="") => `<input type="number" step="any" data-s="${key}" value="${esc(val ?? "")}" placeholder="${ph}">`;
+  const segRows = S.segs.map((s,i) => `<div class="seg" data-row="${i}">
+      <div class="seghead"><b>Trecho ${i+1}</b><span class="muted">P${i} → P${i+1}</span><span style="flex:1"></span>
+        <button class="rowbtn" data-ins="${i}" title="Inserir trecho antes">+ antes</button><button class="rowbtn" data-del="segs" data-i="${i}" title="Remover">×</button></div>
+      <div class="grid3 lg">
+        <label class="f">Comprimento (mm)${num_(i+".len", s.src==="lg" ? s.len : "")}</label>
+        <label class="f">Grau da curva (°)${num_(i+".ang", s.src==="lg" ? s.ang : "", "90")}</label>
+        <label class="f"><span class="lblTo">Curvar para</span><select data-s="${i}.to">${toOpts(s.src==="lg" ? s.to : "")}</select></label>
+      </div>
+      <div class="grid3 pt" style="margin-top:4px">
+        <label class="f">P${i+1} X (mm)${num_(i+".x", s.src==="pt" ? s.x : "")}</label>
+        <label class="f">P${i+1} Y (mm)${num_(i+".y", s.src==="pt" ? s.y : "")}</label>
+        <label class="f">P${i+1} Z (mm)${num_(i+".z", s.src==="pt" ? s.z : "")}</label>
+      </div>
+      <div class="calc" id="calc${i}"></div>
+    </div>`).join("");
   const labelRow = k => `<div class="pair">${field("labels."+k, LABEL_NAMES[k] + " – rótulo")}${k in S.header ? field("header."+k, "valor") : ""}</div>`;
   panel.innerHTML = `
   <details open><summary>Traçado (Bending Data)</summary>
-    <div class="hint">Cada linha é um trecho reto: quanto ele anda em <b>X, Y e Z</b> (mm), medido entre os pontos de interseção das curvas.
-      <b>Grau</b> é o ângulo da curva no fim do trecho: deixe em branco para o app calcular (aparece em cinza) ou informe para conferir — se não bater, o campo fica vermelho.
+    <div class="hint">Monte o tubo trecho a trecho, de <b>ponto a ponto</b> (P0 = início). Em cada trecho preencha <b>uma</b> das formas — a outra é calculada e aparece em cinza:<br>
+      • <b>Comprimento + grau + para onde curvar</b> – ex.: trecho 1: 200 mm, direção +Y; trecho 2: 500 mm, curva de 90° para +X. Grau em branco = 90°.<br>
+      • <b>Coordenadas do ponto final</b> (mm) – o ponto fica fixo no desenho.<br>
       Eixos: X para baixo/direita, Y para cima/direita, Z para cima.</div>
+    <div class="seg p0"><div class="seghead"><b>P0 – ponto inicial</b></div>
+      <div class="grid3">
+        <label class="f">X (mm)<input type="number" step="any" data-s="P0.x" placeholder="0"></label>
+        <label class="f">Y (mm)<input type="number" step="any" data-s="P0.y" placeholder="0"></label>
+        <label class="f">Z (mm)<input type="number" step="any" data-s="P0.z" placeholder="0"></label>
+      </div></div>
     <div id="errBox" class="errbox"></div>
-    <table class="ed seg"><thead><tr><th></th><th>X (mm)</th><th>Y (mm)</th><th>Z (mm)</th><th>Grau (°)</th><th></th></tr></thead><tbody>${segRows}</tbody></table>
+    ${segRows}
     <button class="rowbtn add" data-addseg>+ Adicionar trecho</button>
     <div class="grid3" style="margin-top:10px">
       ${field("od","Diâmetro ext. (mm)","","number")}
-      ${field("rD","Raio de curvamento (×D)","","number")}
+      ${field("rD","Raio de curvamento (×D)","","number",'placeholder="sem raio"')}
       ${field("lmin","Reta mínima entre curvas (mm)","","number",'placeholder="0"')}
-      ${field("start.x","Início X (m)","","number",'placeholder="0"')}${field("start.y","Início Y (m)","","number",'placeholder="0"')}${field("start.z","Início Z (m)","","number",'placeholder="0"')}
     </div>
+    <div class="hint">O desenho é unifilar (cantos vivos). O raio é opcional: serve só para o comprimento desenvolvido e para avisar quando a reta é curta demais para curvar.</div>
     <div class="info" id="devInfo"></div>
   </details>
   <details open><summary>Extremidades e conexões</summary>
-    ${endBox("ini","Início (ponto 1)")}
+    ${endBox("ini","Início (P0)")}
     ${endBox("fim","Fim (último ponto)")}
   </details>
   <details><summary>Exibição</summary>
     <div class="grid2">
-      ${field("opts.bendLabels","Ângulo e cota Z nas curvas","","checkbox")}
+      ${field("opts.ptNums","Numerar pontos (P0, P1…)","","checkbox")}
+      ${field("opts.ptCoords","Coordenadas em todos os pontos","","checkbox")}
+      ${field("opts.bendLabels","Grau nas curvas","","checkbox")}
       ${field("opts.legDims","Cotas dos componentes","","checkbox")}
       ${field("opts.hatch","Hachura nos desvios","","checkbox")}
       ${field("header.bendAlert","Mostrar alerta (Bending Alert)","","checkbox")}
@@ -972,7 +1066,48 @@ function setPath(path, val){
   o[ks[ks.length-1]] = val;
 }
 let tmr;
+/* troca a forma de definição de uma linha mantendo a geometria atual */
+function toLG(i){
+  const s = S.segs[i]; if (s.src === "lg") return;
+  const inf = lastG?.info?.[i];
+  if (!inf || inf.blank) { S.segs[i] = blankSeg(); return; }
+  const n = { src:"lg", len:rnd(inf.len,3), ang:inf.ang == null ? "" : rnd(inf.ang,3), to:inf.to || "" };
+  if (inf.to === "livre" && inf.u) n.u = inf.u.map(x => rnd(x,6));
+  S.segs[i] = n;
+}
+function toPT(i){
+  const s = S.segs[i]; if (s.src === "pt") return;
+  const inf = lastG?.info?.[i];
+  S.segs[i] = inf && !inf.blank ? { src:"pt", x:rnd(inf.P[0],3), y:rnd(inf.P[1],3), z:rnd(inf.P[2],3) } : { src:"pt", x:"", y:"", z:"" };
+}
+function segInput(el){
+  const [a, f] = el.dataset.s.split(".");
+  if (a === "P0") {
+    const old = startMM();
+    S.start[f] = isBlank(el.value) ? "" : num(el.value) / 1000;
+    const d = sub(startMM(), old);
+    S.segs.forEach(s => { if (s.src === "pt") ["x","y","z"].forEach((k,j) => { if (!isBlank(s[k])) s[k] = rnd(num(s[k]) + d[j], 3); }); });
+    return;
+  }
+  const i = +a;
+  if (["len","ang","to"].includes(f)) {
+    if (S.segs[i].src !== "lg") {
+      toLG(i);
+      ["len","ang"].forEach(k => { const x = panel.querySelector(`[data-s="${i}.${k}"]`); if (x && x !== el) x.value = S.segs[i][k]; });
+      const sel = panel.querySelector(`[data-s="${i}.to"]`); if (sel && sel !== el) sel.value = S.segs[i].to;
+    }
+    S.segs[i][f] = el.value;
+    if (f === "to" && el.value !== "livre") delete S.segs[i].u;
+  } else {
+    if (S.segs[i].src !== "pt") {
+      toPT(i);
+      ["x","y","z"].forEach(k => { const x = panel.querySelector(`[data-s="${i}.${k}"]`); if (x && x !== el) x.value = S.segs[i][k]; });
+    }
+    S.segs[i][f] = el.value;
+  }
+}
 panel.addEventListener("input", e => {
+  if (e.target.dataset.s) { if (e.target.tagName !== "SELECT") { segInput(e.target); clearTimeout(tmr); tmr = setTimeout(render, 150); } return; }
   const p = e.target.dataset.p; if (!p) return;
   setPath(p, e.target.type === "checkbox" ? e.target.checked : e.target.value);
   if (/^ends\.(ini|fim)\.conn\.p\./.test(p)) { const w = p.split(".")[1]; S.ends[w].conn.lib = ""; }
@@ -980,6 +1115,7 @@ panel.addEventListener("input", e => {
 });
 panel.addEventListener("change", e => {
   if (e.target.type === "checkbox") return render();
+  if (e.target.dataset.s) { if (e.target.tagName === "SELECT") { segInput(e.target); render(); } return; }
   const w = e.target.dataset.conn;
   if (w) {
     const v = e.target.value, c = S.ends[w].conn;
@@ -999,7 +1135,7 @@ panel.addEventListener("click", e => {
   else if ("resetlabels" in b.dataset) S.labels = clone(LABELS);
   else return;
   buildPanel();
-  if ("addseg" in b.dataset) { const el = panel.querySelector(`[data-p="segs.${S.segs.length-1}.dx"]`); if (el) el.focus(); }
+  if ("addseg" in b.dataset) { const el = panel.querySelector(`[data-s="${S.segs.length-1}.len"]`); if (el) el.focus(); }
 });
 
 /* ---------------- Aba Materiais ---------------- */
