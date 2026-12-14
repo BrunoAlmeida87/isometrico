@@ -53,6 +53,8 @@
   table.tr td.n { color:var(--muted); font-size:11px; width:22px; text-align:right; padding-right:4px; }
   table.tr input, table.tr select { padding:3px 4px; font-size:12.5px; }
   table.tr tr.p0 td { padding-bottom:4px; }
+  .ptmode { width:auto !important; font-size:11px !important; padding:1px 2px !important; border-color:transparent !important; background:transparent !important; color:var(--muted); font-weight:500; cursor:pointer; }
+  .ptmode:hover { border-color:var(--line) !important; }
   table.tr td.sep { width:6px; border-left:1px dashed var(--line); }
   table.tr tr.srcpt .lg, table.tr tr:not(.srcpt):not(.p0) .pt { color:#8a93a3; font-style:italic; background:#f6f7f9; }
   table.tr .err { color:var(--err) !important; font-style:normal !important; }
@@ -432,7 +434,9 @@ function normalize(o){
   ["ini","fim"].forEach(k => { const c = n.ends[k].conn = Object.assign({ tipo:"", lib:"", p:{} }, n.ends[k].conn || {}); c.p = c.p || {}; });
   if (!Array.isArray(n.bom)) n.bom = [];
   if (!Array.isArray(n.segs) || !n.segs.length) n.segs = [blankSeg()];
+  n.ptMode = n.ptMode === "rel" ? "rel" : "abs";
   n.segs = n.segs.map(x => x.src === "pt" ? { src:"pt", x:x.x ?? "", y:x.y ?? "", z:x.z ?? "" }
+                          : x.src === "rel" ? { src:"rel", dx:x.dx ?? "", dy:x.dy ?? "", dz:x.dz ?? "" }
                                            : { src:"lg", len:x.len ?? "", ang:x.ang ?? "", to:x.to ?? "", ...(x.u ? { u:x.u } : {}) });
   n.v = 4;
   return n;
@@ -463,6 +467,9 @@ function resolveSegs(){
     if (s.src === "pt") {
       if (isBlank(s.x) && isBlank(s.y) && isBlank(s.z)) return;
       v = sub([num(s.x), num(s.y), num(s.z)], add(st, cur));
+    } else if (s.src === "rel") {
+      if (isBlank(s.dx) && isBlank(s.dy) && isBlank(s.dz)) return;
+      v = [num(s.dx), num(s.dy), num(s.dz)];
     } else {
       if (isBlank(s.len)) { if (!isBlank(s.to) || !isBlank(s.ang)) issue(i, ["len"], `Trecho ${i+1}: informe o comprimento.`, "warn"); return; }
       const Lg = num(s.len);
@@ -525,7 +532,8 @@ function geometry(){
   }
   return { pts, bends, developed, V, rows, od, info:R.info, issues:R.issues };
 }
-const srcFields = i => S.segs[i]?.src === "pt" ? ["x","y","z"] : ["len"];
+const isPtSrc = x => x === "pt" || x === "rel";
+const srcFields = i => isPtSrc(S.segs[i]?.src) ? ["x","y","z"] : ["len"];
 function validate(G){
   const errs = [...G.issues];
   const { V, rows, bends, pts, od } = G;
@@ -976,16 +984,19 @@ function showValidation(g, errs){
     if (selTo) selTo.options[0].text = first ? "direção" : "para…";
     const angEl = panel.querySelector(`[data-s="${i}.ang"]`);
     if (angEl) { angEl.disabled = first; angEl.placeholder = first ? "—" : "90"; }
-    row.classList.toggle("srcpt", s.src === "pt");
+    row.classList.toggle("srcpt", isPtSrc(s.src));
     if (inf.blank) return;
-    const P = inf.P.map(n => rnd(n, 2));
-    if (s.src === "pt") {
+    if (isPtSrc(s.src)) {
       put(i + ".len", rnd(inf.len, 2));
       put(i + ".ang", inf.ang == null ? "" : rnd(inf.ang, 2));
       const sel = panel.querySelector(`[data-s="${i}.to"]`);
       if (sel && sel !== act) { sel.querySelector('option[value="livre"]').hidden = inf.to !== "livre"; sel.value = inf.to || ""; }
-    } else {
-      put(i + ".x", P[0]); put(i + ".y", P[1]); put(i + ".z", P[2]);
+    }
+    // colunas de ponto: absoluto ou relativo ao ponto anterior, conforme a opção escolhida
+    const shown = S.ptMode === "rel" ? "rel" : "pt";
+    if (s.src !== shown) {
+      const Q = (shown === "rel" ? inf.v : inf.P).map(n => rnd(n, 2));
+      put(i + ".x", Q[0]); put(i + ".y", Q[1]); put(i + ".z", Q[2]);
     }
   });
   const el = document.getElementById("devInfo");
@@ -1034,13 +1045,15 @@ const HELP_TR = "Monte o tubo de ponto a ponto (P0 = início).\nEm cada trecho p
 function buildPanel(){
   const toOpts = cur => `<option value="">para…</option>` + Object.keys(AX).map(k => `<option value="${k}" ${cur===k?"selected":""}>${AX_LABEL[k]}</option>`).join("") + `<option value="livre" ${cur==="livre"?"selected":""} ${cur==="livre"?"":"hidden"}>livre</option>`;
   const inp = (key, val, cls, ph="") => `<td><input type="number" step="any" class="${cls}" data-s="${key}" value="${esc(val ?? "")}" placeholder="${ph}"></td>`;
-  const segRows = S.segs.map((s,i) => `<tr data-row="${i}" class="${s.src==="pt"?"srcpt":""}">
+  const rel = S.ptMode === "rel";
+  const ptVal = (s,k) => rel ? (s.src === "rel" ? s["d"+k] : "") : (s.src === "pt" ? s[k] : "");
+  const segRows = S.segs.map((s,i) => `<tr data-row="${i}" class="${isPtSrc(s.src)?"srcpt":""}">
       <td class="n">${i+1}</td>
       ${inp(i+".len", s.src==="lg" ? s.len : "", "lg")}
       ${inp(i+".ang", s.src==="lg" ? s.ang : "", "lg", "90")}
       <td><select class="lg" data-s="${i}.to">${toOpts(s.src==="lg" ? s.to : "")}</select></td>
       <td class="sep"></td>
-      ${inp(i+".x", s.src==="pt" ? s.x : "", "pt")}${inp(i+".y", s.src==="pt" ? s.y : "", "pt")}${inp(i+".z", s.src==="pt" ? s.z : "", "pt")}
+      ${inp(i+".x", ptVal(s,"x"), "pt", rel?"0":"")}${inp(i+".y", ptVal(s,"y"), "pt", rel?"0":"")}${inp(i+".z", ptVal(s,"z"), "pt", rel?"0":"")}
       <td style="white-space:nowrap"><button class="x" data-ins="${i}" title="Inserir trecho antes">+</button><button class="x" data-del="segs" data-i="${i}" title="Remover trecho">×</button></td></tr>`).join("");
   const bomRows = S.bom.map((b,i) => `<tr>
     <td style="width:40px"><input data-p="bom.${i}.item" value="${esc(b.item)}"></td>
@@ -1061,11 +1074,11 @@ function buildPanel(){
   <div class="pb ${on("tr")}" data-pb="tr">
     <table class="tr">
       <thead>
-        <tr><th></th><th class="grp" colspan="3">Trecho ${tip(HELP_TR)}</th><th></th><th class="grp" colspan="3">Ponto final (mm) ${tip("Coordenadas absolutas do ponto no fim do trecho. Digitar aqui fixa o ponto; o comprimento e a curva passam a ser calculados.")}</th><th></th></tr>
-        <tr><th></th><th>Comp. (mm)</th><th>Grau</th><th>Curvar para</th><th></th><th>X</th><th>Y</th><th>Z</th><th></th></tr>
+        <tr><th></th><th class="grp" colspan="3">Trecho ${tip(HELP_TR)}</th><th></th><th class="grp" colspan="3"><select id="ptMode" class="ptmode"><option value="abs" ${rel?"":"selected"}>Ponto final – absoluto</option><option value="rel" ${rel?"selected":""}>Ponto final – relativo</option></select> ${tip("Absoluto: coordenadas do ponto no fim do trecho (mm). O ponto fica fixo.\nRelativo: quanto o trecho anda em X, Y e Z a partir do ponto anterior, que vale (0,0,0). O trecho acompanha se os anteriores mudarem.\nDigitar aqui faz o comprimento e a curva serem calculados.")}</th><th></th></tr>
+        <tr><th></th><th>Comp. (mm)</th><th>Grau</th><th>Curvar para</th><th></th>${rel ? "<th>ΔX</th><th>ΔY</th><th>ΔZ</th>" : "<th>X</th><th>Y</th><th>Z</th>"}<th></th></tr>
       </thead>
       <tbody>
-        <tr class="p0"><td class="n"><b>P0</b></td><td colspan="3" style="font-size:11px;color:var(--muted)">ponto inicial</td><td class="sep"></td>
+        <tr class="p0"><td class="n"><b>P0</b></td><td colspan="3" style="font-size:11px;color:var(--muted)">ponto inicial${rel ? " (absoluto)" : ""}</td><td class="sep"></td>
           <td><input type="number" step="any" data-s="P0.x" placeholder="0"></td><td><input type="number" step="any" data-s="P0.y" placeholder="0"></td><td><input type="number" step="any" data-s="P0.z" placeholder="0"></td><td></td></tr>
         ${segRows}
       </tbody>
@@ -1133,6 +1146,11 @@ function toPT(i){
   const inf = lastG?.info?.[i];
   S.segs[i] = inf && !inf.blank ? { src:"pt", x:rnd(inf.P[0],3), y:rnd(inf.P[1],3), z:rnd(inf.P[2],3) } : { src:"pt", x:"", y:"", z:"" };
 }
+function toREL(i){
+  const s = S.segs[i]; if (s.src === "rel") return;
+  const inf = lastG?.info?.[i];
+  S.segs[i] = inf && !inf.blank ? { src:"rel", dx:rnd(inf.v[0],3), dy:rnd(inf.v[1],3), dz:rnd(inf.v[2],3) } : { src:"rel", dx:"", dy:"", dz:"" };
+}
 function segInput(el){
   const [a, f] = el.dataset.s.split(".");
   if (a === "P0") {
@@ -1152,11 +1170,12 @@ function segInput(el){
     S.segs[i][f] = el.value;
     if (f === "to" && el.value !== "livre") delete S.segs[i].u;
   } else {
-    if (S.segs[i].src !== "pt") {
-      toPT(i);
-      ["x","y","z"].forEach(k => { const x = panel.querySelector(`[data-s="${i}.${k}"]`); if (x && x !== el) x.value = S.segs[i][k]; });
+    const rel = S.ptMode === "rel", want = rel ? "rel" : "pt";
+    if (S.segs[i].src !== want) {
+      rel ? toREL(i) : toPT(i);
+      ["x","y","z"].forEach(k => { const x = panel.querySelector(`[data-s="${i}.${k}"]`); if (x && x !== el) x.value = S.segs[i][rel ? "d"+k : k]; });
     }
-    S.segs[i][f] = el.value;
+    S.segs[i][rel ? "d"+f : f] = el.value;
   }
 }
 panel.addEventListener("input", e => {
@@ -1168,6 +1187,7 @@ panel.addEventListener("input", e => {
 });
 panel.addEventListener("change", e => {
   if (e.target.type === "checkbox") return render();
+  if (e.target.id === "ptMode") { S.ptMode = e.target.value; buildPanel(); return; }
   if (e.target.dataset.s) { if (e.target.tagName === "SELECT") { segInput(e.target); render(); } return; }
   const w = e.target.dataset.conn;
   if (w) {
