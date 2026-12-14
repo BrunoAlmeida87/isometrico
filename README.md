@@ -12,7 +12,9 @@ App web simples para desenhar isométricos de tubulação no formato de folha A4
 4. Conflitos aparecem em vermelho com a explicação: direção não escolhida, reta curta demais, interferência entre trechos, tubo voltando sobre si mesmo.
 5. Em **Extremidades e conexões**, escolha o tipo de conexão (ou um item da biblioteca): o símbolo vai para o desenho e o comprimento de corte é calculado.
 6. Todos os rótulos do cabeçalho, rodapé e tabelas são editáveis; a lista de materiais pode ficar em branco.
-7. Exporte em PDF (Imprimir → Salvar como PDF, A4 paisagem), PNG ou SVG. Salve/abra o projeto em `.json`.
+7. Zoom na folha: roda do mouse, arrastar para mover, duplo clique para ajustar (não altera a impressão).
+8. **Salvar** grava `ITEM_ISSUE.json`; **PDF** e **PNG** usam o mesmo nome. **Limpar** apaga o isométrico atual.
+9. No Chrome/Edge do computador, o botão **📁 Pasta** escolhe a pasta onde tudo é salvo – pode ser uma pasta do Google Drive para computador, que sincroniza com a nuvem.
 
 **Aba 3D** – visualização 3D do tubo (girar, zoom, vistas prontas). Trechos com erro aparecem em vermelho. Precisa de internet na primeira vez para carregar o motor 3D.
 

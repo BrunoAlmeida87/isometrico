@@ -36,8 +36,13 @@
   .ptabs .nerr { display:inline-block; min-width:16px; padding:0 4px; border-radius:8px; background:var(--err); color:#fff; font-size:11px; margin-left:4px; }
   .pb { display:none; padding:8px 10px; overflow:auto; flex:1; min-height:0; }
   .pb.on { display:block; }
-  .sheetwrap { background:#fff; border:1px solid var(--line); border-radius:8px; padding:6px; min-height:0; display:flex; }
-  #sheet { width:100%; height:100%; display:block; }
+  .sheetwrap { background:#fff; border:1px solid var(--line); border-radius:8px; padding:6px; min-height:0; display:flex; position:relative; overflow:hidden; }
+  #sheet { width:100%; height:100%; display:block; cursor:grab; touch-action:none; user-select:none; }
+  #sheet.dragging { cursor:grabbing; }
+  .zoomctl { position:absolute; right:10px; top:10px; display:flex; gap:4px; align-items:center; background:rgba(255,255,255,.92); border:1px solid var(--line); border-radius:6px; padding:3px; }
+  .zoomctl button { width:26px; height:26px; border:1px solid var(--line); background:#fff; border-radius:4px; cursor:pointer; font-size:15px; line-height:1; color:var(--ink); }
+  .zoomctl button:hover { background:#f0f3f7; }
+  #toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#1d2330; color:#fff; padding:8px 14px; border-radius:8px; font-size:13px; z-index:120; display:none; box-shadow:0 4px 14px rgba(0,0,0,.25); }
   @media (max-width:1000px){ main.grid{ grid-template-columns:1fr; height:auto; } .pb{ max-height:none; } #sheet{ height:auto; } }
   input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
   input[type=number] { -moz-appearance:textfield; }
@@ -127,7 +132,7 @@
     .sheetwrap { border:0; padding:0; border-radius:0; display:block; }
     main.grid { height:auto; }
     #sheet { width:297mm; height:210mm; }
-    #errOverlay { display:none; }
+    #errOverlay, .zoomctl { display:none !important; }
   }
 </style>
 </head>
@@ -140,20 +145,30 @@
     <button data-tab="tmat">Materiais</button>
   </div>
   <span class="spacer"></span>
-  <button id="bNovo" title="Começar em branco">Novo</button>
+  <button id="bLimpar" title="Apagar todas as informações do isométrico">Limpar</button>
   <button id="bExemplo" title="Carregar o exemplo">Exemplo</button>
-  <label class="btn" title="Abrir arquivo .json salvo">Abrir<input type="file" id="fAbrir" accept=".json,application/json" hidden></label>
-  <button id="bSalvar" title="Salvar projeto em .json">Salvar</button>
-  <button id="bSVG">SVG</button>
+  <button id="bAbrir" title="Abrir um isométrico salvo (.json)">Abrir</button><input type="file" id="fAbrir" accept=".json,application/json" hidden>
+  <button id="bSalvar" title="Salvar como ITEM_ISSUE.json">Salvar</button>
+  <button id="bPasta" title="Escolher a pasta onde os arquivos serão salvos" hidden>📁 <span id="pastaNome">Pasta</span></button>
   <button id="bPNG">PNG</button>
   <button id="bPDF" title="Imprimir ou salvar como PDF (A4 paisagem)">PDF</button>
 </header>
 
-<div id="tipbox"></div>
+<div id="tipbox"></div><div id="toast"></div>
 <section class="tab on" id="tiso">
   <main class="grid">
     <div class="panel" id="panel"></div>
-    <div class="sheetwrap"><svg id="sheet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 297 210"></svg></div>
+    <div class="sheetwrap" id="sheetwrap">
+      <svg id="sheet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 297 210"></svg>
+      <div class="zoomctl">
+        <button data-zoom="in" title="Aproximar">+</button><button data-zoom="out" title="Afastar">−</button><button data-zoom="fit" title="Ajustar à janela (ou duplo clique)">⤢</button>
+        <span class="tip" data-tip="Roda do mouse: zoom no ponto do cursor.
+Arrastar: mover a folha.
+Duplo clique: ajustar à janela.
+No celular: pinça com dois dedos.
+O zoom não muda a impressão nem o PNG.">?</span>
+      </div>
+    </div>
   </main>
 </section>
 
@@ -1386,40 +1401,152 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   if (activeTab === "tiso") buildPanel();
 });
 
+/* ---------------- Zoom da folha ---------------- */
+const sheetEl = document.getElementById("sheet");
+const VB0 = [0, 0, 297, 210];
+let vb = VB0.slice();
+const applyVB = () => sheetEl.setAttribute("viewBox", vb.map(n => n.toFixed(3)).join(" "));
+function svgScale(){ const r = sheetEl.getBoundingClientRect(); const k = Math.min(r.width/vb[2], r.height/vb[3]); return { r, k, ox: r.left + (r.width - vb[2]*k)/2, oy: r.top + (r.height - vb[3]*k)/2 }; }
+function toSvg(cx, cy){ const { k, ox, oy } = svgScale(); return [vb[0] + (cx-ox)/k, vb[1] + (cy-oy)/k]; }
+function clampVB(){
+  if (vb[2] >= VB0[2]) { vb = VB0.slice(); return; }
+  vb[0] = Math.min(Math.max(vb[0], -vb[2]*0.5), VB0[2] - vb[2]*0.5);
+  vb[1] = Math.min(Math.max(vb[1], -vb[3]*0.5), VB0[3] - vb[3]*0.5);
+}
+function zoomAt(p, f){
+  const w = Math.min(VB0[2], Math.max(8, vb[2]*f)), k = w / vb[2];
+  vb = [p[0] - (p[0]-vb[0])*k, p[1] - (p[1]-vb[1])*k, w, vb[3]*k];
+  clampVB(); applyVB();
+}
+sheetEl.addEventListener("wheel", e => { e.preventDefault(); zoomAt(toSvg(e.clientX, e.clientY), Math.exp(e.deltaY * 0.0016)); }, { passive:false });
+const ptrs = new Map(); let pinch0 = null;
+sheetEl.addEventListener("pointerdown", e => { sheetEl.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); sheetEl.classList.add("dragging"); pinch0 = null; });
+sheetEl.addEventListener("pointermove", e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) {
+    const { k } = svgScale();
+    vb[0] -= (e.clientX - prev[0]) / k; vb[1] -= (e.clientY - prev[1]) / k; clampVB(); applyVB();
+  } else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]), m = [(a[0]+b[0])/2, (a[1]+b[1])/2];
+    if (pinch0) zoomAt(toSvg(m[0], m[1]), pinch0 / d);
+    pinch0 = d;
+  }
+});
+const endPtr = e => { ptrs.delete(e.pointerId); pinch0 = null; if (!ptrs.size) sheetEl.classList.remove("dragging"); };
+sheetEl.addEventListener("pointerup", endPtr); sheetEl.addEventListener("pointercancel", endPtr);
+sheetEl.addEventListener("dblclick", () => { vb = VB0.slice(); applyVB(); });
+document.querySelector(".zoomctl").addEventListener("click", e => {
+  const z = e.target.closest("button")?.dataset.zoom; if (!z) return;
+  const c = [vb[0] + vb[2]/2, vb[1] + vb[3]/2];
+  if (z === "fit") { vb = VB0.slice(); applyVB(); } else zoomAt(c, z === "in" ? 0.7 : 1/0.7);
+});
+
 /* ---------------- Arquivos ---------------- */
+function toast(msg){ const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", 3500); }
 function download(name, blob){
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-const baseName = () => (S.header.item || "isometrico").replace(/[^\w.-]+/g, "_");
+const baseName = () => {
+  const n = [S.header.item, S.header.issue].map(x => String(x || "").trim()).filter(Boolean).join("_");
+  return (n || "isometrico").replace(/[^\w.\-]+/g, "_");
+};
 function svgString(){
-  const s = document.getElementById("sheet").cloneNode(true);
+  const s = sheetEl.cloneNode(true);
   s.querySelector("#errOverlay")?.remove();
+  s.setAttribute("viewBox", VB0.join(" "));
   s.setAttribute("width", "297mm"); s.setAttribute("height", "210mm");
   return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(s);
 }
-document.getElementById("bSVG").onclick = () => download(baseName()+".svg", new Blob([svgString()], { type:"image/svg+xml" }));
+/* pasta de salvamento (Chrome/Edge no computador): pode ser uma pasta do Google Drive para computador */
+const canDir = "showDirectoryPicker" in window;
+const idb = {
+  open: () => new Promise((res, rej) => { const r = indexedDB.open("isometrico", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }),
+  async get(k){ try { const d = await this.open(); return await new Promise(res => { const q = d.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch(e) { return undefined; } },
+  async set(k, v){ try { const d = await this.open(); await new Promise(res => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = res; }); } catch(e) {} }
+};
+let dirHandle = null;
+async function loadDir(){
+  if (!canDir) return;
+  document.getElementById("bPasta").hidden = false;
+  dirHandle = await idb.get("dir") || null;
+  document.getElementById("pastaNome").textContent = dirHandle ? dirHandle.name : "Pasta";
+  document.getElementById("bPasta").title = dirHandle ? `Salvando em: ${dirHandle.name} (clique para trocar)` : "Escolher a pasta onde os arquivos serão salvos";
+}
+async function dirReady(){
+  if (!dirHandle) return null;
+  try {
+    let p = await dirHandle.queryPermission({ mode:"readwrite" });
+    if (p !== "granted") p = await dirHandle.requestPermission({ mode:"readwrite" });
+    return p === "granted" ? dirHandle : null;
+  } catch(e) { return null; }
+}
+document.getElementById("bPasta").onclick = async () => {
+  try {
+    const h = await window.showDirectoryPicker({ id:"isometrico", mode:"readwrite", startIn: dirHandle || "documents" });
+    dirHandle = h; await idb.set("dir", h); await loadDir(); toast(`Arquivos serão salvos em: ${h.name}`);
+  } catch(e) { if (e.name !== "AbortError") toast("Não foi possível usar essa pasta."); }
+};
+async function saveBlob(name, blob, types){
+  try {
+    const dir = await dirReady();
+    if (dir) {
+      let exists = true; try { await dir.getFileHandle(name); } catch(e) { exists = false; }
+      if (exists && !confirm(`Já existe "${name}" em ${dir.name}. Substituir?`)) return;
+      const fh = await dir.getFileHandle(name, { create:true });
+      const w = await fh.createWritable(); await w.write(blob); await w.close();
+      toast(`Salvo em ${dir.name}/${name}`); return;
+    }
+    if (window.showSaveFilePicker) {
+      const fh = await window.showSaveFilePicker({ suggestedName:name, types });
+      const w = await fh.createWritable(); await w.write(blob); await w.close();
+      toast(`Salvo: ${fh.name}`); return;
+    }
+  } catch(e) { if (e.name === "AbortError") return; console.warn(e); }
+  download(name, blob);
+}
+const JSON_T = [{ description:"Isométrico (.json)", accept:{ "application/json":[".json"] } }];
+const PNG_T = [{ description:"Imagem PNG", accept:{ "image/png":[".png"] } }];
 document.getElementById("bPNG").onclick = () => {
   const img = new Image();
   img.onload = () => {
     const c = document.createElement("canvas"); c.width = 3508; c.height = 2480;
     const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(img, 0, 0, c.width, c.height);
-    c.toBlob(b => download(baseName()+".png", b), "image/png");
+    c.toBlob(b => saveBlob(baseName()+".png", b, PNG_T), "image/png");
   };
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgString());
 };
+let titleBak = document.title, vbBak = null;
+window.addEventListener("beforeprint", () => { titleBak = document.title; document.title = baseName(); vbBak = vb.slice(); vb = VB0.slice(); applyVB(); });
+window.addEventListener("afterprint", () => { document.title = titleBak; if (vbBak) { vb = vbBak; applyVB(); } });
 document.getElementById("bPDF").onclick = () => {
   if (activeTab !== "tiso") document.querySelector('.tabs button[data-tab="tiso"]').click();
   setTimeout(() => window.print(), 50);
 };
-document.getElementById("bSalvar").onclick = () => download(baseName()+".json", new Blob([JSON.stringify(S, null, 2)], { type:"application/json" }));
+document.getElementById("bSalvar").onclick = () => saveBlob(baseName()+".json", new Blob([JSON.stringify(S, null, 2)], { type:"application/json" }), JSON_T);
+function openText(txt){ try { S = normalize(JSON.parse(txt)); v3Fitted = false; vb = VB0.slice(); applyVB(); buildPanel(); } catch(err) { alert("Arquivo inválido."); } }
+document.getElementById("bAbrir").onclick = async () => {
+  if (window.showOpenFilePicker) {
+    try {
+      const opts = { types:JSON_T, multiple:false }; if (dirHandle) opts.startIn = dirHandle;
+      const [fh] = await window.showOpenFilePicker(opts);
+      openText(await (await fh.getFile()).text()); return;
+    } catch(e) { if (e.name === "AbortError") return; }
+  }
+  document.getElementById("fAbrir").click();
+};
 document.getElementById("fAbrir").onchange = e => {
   const f = e.target.files[0]; if (!f) return;
-  f.text().then(txt => { try { S = normalize(JSON.parse(txt)); v3Fitted = false; buildPanel(); } catch(err) { alert("Arquivo inválido."); } });
+  f.text().then(openText);
   e.target.value = "";
 };
-document.getElementById("bNovo").onclick = () => { if (confirm("Começar um isométrico em branco? O atual será substituído (salve antes, se precisar).")) { S = normalize(clone(VAZIO)); v3Fitted = false; buildPanel(); } };
-document.getElementById("bExemplo").onclick = () => { if (confirm("Carregar o exemplo? O atual será substituído.")) { S = normalize(clone(EXEMPLO)); v3Fitted = false; buildPanel(); } };
+document.getElementById("bLimpar").onclick = () => {
+  if (!confirm("Apagar todas as informações deste isométrico (traçado, cabeçalho, pontas e lista)?\nSalve antes, se precisar. A biblioteca de materiais não é apagada.")) return;
+  S = normalize(clone(VAZIO)); v3Fitted = false; vb = VB0.slice(); applyVB(); buildPanel(); toast("Isométrico limpo.");
+};
+document.getElementById("bExemplo").onclick = () => { if (confirm("Carregar o exemplo? O atual será substituído.")) { S = normalize(clone(EXEMPLO)); v3Fitted = false; vb = VB0.slice(); applyVB(); buildPanel(); } };
+loadDir();
 
 buildPanel();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
