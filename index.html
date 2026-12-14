@@ -18,9 +18,9 @@
   :root { --bg:#eef1f4; --panel:#fff; --ink:#1d2330; --muted:#6b7385; --line:#d5dae2; --acc:#1f3a5f; --err:#c62828; --warn:#b26a00; }
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  header.bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 12px; background:var(--acc); color:#fff; position:sticky; top:0; z-index:5; }
+  header.bar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:6px 10px; min-height:46px; background:var(--acc); color:#fff; position:sticky; top:0; z-index:5; }
   header.bar h1 { font-size:16px; margin:0 8px 0 0; font-weight:600; }
-  header.bar button, header.bar label.btn { background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.3); border-radius:6px; padding:6px 10px; font:inherit; cursor:pointer; }
+  header.bar button, header.bar label.btn { background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.3); border-radius:6px; padding:4px 9px; font-size:13px; font:inherit; cursor:pointer; }
   header.bar button:hover, header.bar label.btn:hover { background:rgba(255,255,255,.25); }
   .tabs { display:flex; gap:2px; margin-right:10px; background:rgba(0,0,0,.18); border-radius:8px; padding:2px; }
   .tabs button { border:0 !important; background:transparent !important; }
@@ -28,10 +28,40 @@
   .spacer { flex:1; }
   .tab { display:none; }
   .tab.on { display:block; }
-  main.grid { display:grid; grid-template-columns:minmax(330px,440px) 1fr; gap:12px; padding:12px; align-items:start; }
-  @media (max-width:900px){ main.grid{ grid-template-columns:1fr; } }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; max-height:calc(100vh - 80px); overflow:auto; }
-  @media (max-width:900px){ .panel{ max-height:none; } }
+  main.grid { display:grid; grid-template-columns:clamp(430px,33vw,540px) 1fr; gap:8px; padding:8px; height:calc(100vh - 46px); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; display:flex; flex-direction:column; min-height:0; }
+  .ptabs { display:flex; gap:2px; padding:6px 8px 0; border-bottom:1px solid var(--line); }
+  .ptabs button { border:0; background:none; font:inherit; font-size:13px; padding:6px 10px; cursor:pointer; color:var(--muted); border-bottom:2px solid transparent; }
+  .ptabs button.on { color:var(--acc); border-bottom-color:var(--acc); font-weight:600; }
+  .ptabs .nerr { display:inline-block; min-width:16px; padding:0 4px; border-radius:8px; background:var(--err); color:#fff; font-size:11px; margin-left:4px; }
+  .pb { display:none; padding:8px 10px; overflow:auto; flex:1; min-height:0; }
+  .pb.on { display:block; }
+  .sheetwrap { background:#fff; border:1px solid var(--line); border-radius:8px; padding:6px; min-height:0; display:flex; }
+  #sheet { width:100%; height:100%; display:block; }
+  @media (max-width:1000px){ main.grid{ grid-template-columns:1fr; height:auto; } .pb{ max-height:none; } #sheet{ height:auto; } }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+  input[type=number] { -moz-appearance:textfield; }
+  table.tr { width:100%; border-collapse:collapse; font-size:12px; }
+  table.tr th { font-weight:500; color:var(--muted); text-align:left; padding:0 2px 2px; white-space:nowrap; }
+  table.tr th.grp { text-align:center; font-size:11px; border-bottom:1px solid var(--line); }
+  table.tr td { padding:1px 2px; }
+  table.tr td.n { color:var(--muted); font-size:11px; width:22px; text-align:right; padding-right:4px; }
+  table.tr input, table.tr select { padding:3px 4px; font-size:12.5px; }
+  table.tr tr.p0 td { padding-bottom:4px; }
+  table.tr td.sep { width:6px; border-left:1px dashed var(--line); }
+  table.tr tr.srcpt .lg, table.tr tr:not(.srcpt):not(.p0) .pt { color:#8a93a3; font-style:italic; background:#f6f7f9; }
+  table.tr .err { color:var(--err) !important; font-style:normal !important; }
+  .x { border:0; background:none; color:#9aa3b2; cursor:pointer; font-size:15px; padding:0 3px; line-height:1; }
+  .x:hover { color:var(--ink); }
+  .row { display:flex; gap:8px; align-items:end; flex-wrap:wrap; margin-top:8px; }
+  .row label.f { flex:1; min-width:90px; }
+  .tip { display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; background:#e3e8ef; color:var(--acc); font-size:10.5px; font-weight:700; cursor:help; margin-left:4px; vertical-align:middle; font-style:normal; }
+  #tipbox { position:fixed; z-index:100; background:#1d2330; color:#fff; font-size:12px; line-height:1.4; padding:7px 9px; border-radius:6px; max-width:300px; white-space:pre-line; pointer-events:none; display:none; box-shadow:0 4px 14px rgba(0,0,0,.2); }
+  table.kv { width:100%; border-collapse:collapse; font-size:12px; }
+  table.kv td { padding:1px 2px; }
+  table.kv input { padding:2px 5px; font-size:12px; }
+  table.kv td:first-child { color:var(--muted); white-space:nowrap; width:1%; padding-right:6px; }
+  .h { font-size:12px; font-weight:600; margin:10px 0 4px; color:var(--ink); }
   details { border-bottom:1px solid var(--line); padding:6px 0; }
   details:last-child { border-bottom:0; }
   summary { font-weight:600; cursor:pointer; padding:4px 0; }
@@ -55,7 +85,7 @@
   .add { margin-top:6px; }
   .hint { font-size:12px; color:var(--muted); margin:6px 0 2px; }
   .info { font-size:12px; background:#f3f6fa; border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin-top:6px; }
-  .errbox { font-size:12px; border-radius:6px; padding:6px 8px; margin:6px 0; display:none; }
+  .errbox { font-size:12px; border-radius:6px; padding:5px 8px; margin:6px 0; display:none; max-height:110px; overflow:auto; }
   .errbox.show { display:block; background:#fdecec; border:1px solid #f1b5b5; color:var(--err); }
   .errbox.ok { display:block; background:#edf7ee; border:1px solid #bfe0c3; color:#2e7d32; }
   .errbox div { margin:2px 0; }
@@ -70,8 +100,6 @@
   .pair { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:4px 0; }
   .endbox { border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:6px 0; background:#fafbfc; }
   .endbox b { font-size:12px; }
-  .sheetwrap { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px; overflow:auto; }
-  #sheet { width:100%; height:auto; display:block; }
   /* 3D */
   #t3d .wrap3d { margin:12px; background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   #t3d .bar3d { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:8px; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
@@ -96,7 +124,8 @@
     header.bar, .panel, #t3d, #tmat { display:none !important; }
     #tiso { display:block !important; }
     body, main.grid { background:#fff; padding:0; margin:0; display:block; }
-    .sheetwrap { border:0; padding:0; border-radius:0; }
+    .sheetwrap { border:0; padding:0; border-radius:0; display:block; }
+    main.grid { height:auto; }
     #sheet { width:297mm; height:210mm; }
     #errOverlay { display:none; }
   }
@@ -117,9 +146,10 @@
   <button id="bSalvar" title="Salvar projeto em .json">Salvar</button>
   <button id="bSVG">SVG</button>
   <button id="bPNG">PNG</button>
-  <button id="bPDF" title="Imprimir ou salvar como PDF (A4 paisagem)">Imprimir / PDF</button>
+  <button id="bPDF" title="Imprimir ou salvar como PDF (A4 paisagem)">PDF</button>
 </header>
 
+<div id="tipbox"></div>
 <section class="tab on" id="tiso">
   <main class="grid">
     <div class="panel" id="panel"></div>
@@ -401,8 +431,10 @@ function persistLib(){ try { localStorage.setItem(LIB_KEY, JSON.stringify(LIB));
 
 /* ---------------- Geometria + validação ---------------- */
 const AX = { "+X":[1,0,0], "-X":[-1,0,0], "+Y":[0,1,0], "-Y":[0,-1,0], "+Z":[0,0,1], "-Z":[0,0,-1] };
-const AX_LABEL = { "+X":"+X", "-X":"−X", "+Y":"+Y", "-Y":"−Y", "+Z":"+Z (sobe)", "-Z":"−Z (desce)" };
+const AX_LABEL = { "+X":"+X", "-X":"−X", "+Y":"+Y", "-Y":"−Y", "+Z":"+Z ↑", "-Z":"−Z ↓" };
 const axisOf = d => { for (const k in AX) if (dot(AX[k], d) > 0.99999) return k; return "livre"; };
+/* eixo que, projetado no plano perpendicular ao trecho anterior, dá a direção da curva */
+const bendAxisOf = (dp, u) => { for (const k in AX) { const u0 = sub(AX[k], mul(dp, dot(AX[k], dp))); if (len3(u0) > 1e-6 && dot(norm(u0), u) > 0.99999) return k; } return "livre"; };
 const startMM = () => [num(S.start.x)*1000, num(S.start.y)*1000, num(S.start.z)*1000];
 /* Resolve cada linha: "lg" = comprimento + grau + para onde curvar; "pt" = coordenada do ponto final (mm).
    Retorna vetores (mm), pontos absolutos e, para cada linha, os valores equivalentes da outra forma. */
@@ -448,7 +480,7 @@ function resolveSegs(){
         const a = Math.acos(Math.max(-1, Math.min(1, dot(prevDir, d))));
         inf.ang = a / DEG;
         const u0 = sub(d, mul(prevDir, Math.cos(a)));
-        if (len3(u0) > 1e-9) { const u = norm(u0); inf.to = axisOf(u); inf.u = u; } else { inf.to = ""; inf.u = null; }
+        if (len3(u0) > 1e-9) { const u = norm(u0); inf.to = bendAxisOf(prevDir, u); inf.u = u; } else { inf.to = ""; inf.u = null; }
       }
       dp = d;
     }
@@ -912,8 +944,10 @@ function showValidation(g, errs){
   if (box) {
     if (!g.V.length && !errs.length) { box.className = "errbox"; box.innerHTML = ""; }
     else if (errs.length) { box.className = "errbox show"; box.innerHTML = errs.map(e => `<div class="${e.lvl==="warn"?"w":""}">${e.lvl==="warn"?"⚠":"✖"} ${esc(e.msg)}</div>`).join(""); }
-    else { box.className = "errbox ok"; box.innerHTML = "✔ Traçado sem conflitos."; }
+    else { box.className = "errbox ok"; box.innerHTML = "✔ Sem conflitos"; }
   }
+  const nb = document.getElementById("nerr");
+  if (nb) { const ne = errs.filter(e => e.lvl === "err").length; nb.textContent = ne; nb.style.display = ne ? "" : "none"; }
   // mostra a forma equivalente de cada linha (sem mexer no campo que está sendo digitado)
   const act = document.activeElement;
   const put = (key, val) => { const el = panel.querySelector(`[data-s="${key}"]`); if (el && el !== act) el.value = val; };
@@ -923,12 +957,12 @@ function showValidation(g, errs){
     const inf = g.info[i] || { blank:true };
     const row = panel.querySelector(`[data-row="${i}"]`); if (!row) return;
     const first = g.rows.length ? i <= g.rows[0] : true;
-    row.querySelector(".lblTo").textContent = first ? "Direção" : "Curvar para";
+    const selTo = panel.querySelector(`[data-s="${i}.to"]`);
+    if (selTo) selTo.options[0].text = first ? "direção" : "para…";
     const angEl = panel.querySelector(`[data-s="${i}.ang"]`);
     if (angEl) { angEl.disabled = first; angEl.placeholder = first ? "—" : "90"; }
     row.classList.toggle("srcpt", s.src === "pt");
-    const calc = document.getElementById("calc"+i);
-    if (inf.blank) { if (calc) calc.textContent = "em branco – não entra no desenho"; return; }
+    if (inf.blank) return;
     const P = inf.P.map(n => rnd(n, 2));
     if (s.src === "pt") {
       put(i + ".len", rnd(inf.len, 2));
@@ -938,15 +972,14 @@ function showValidation(g, errs){
     } else {
       put(i + ".x", P[0]); put(i + ".y", P[1]); put(i + ".z", P[2]);
     }
-    if (calc) calc.textContent = s.src === "pt" ? "definido pelas coordenadas do ponto (comprimento e curva calculados)" : "definido pelo comprimento e curva (coordenadas calculadas)";
   });
   const el = document.getElementById("devInfo");
   if (el) {
     const eI = connE(S.ends.ini.conn), eF = connE(S.ends.fim.conn);
-    let txt = num(S.rD) > 0 ? `Raio de curvamento: ${fmt(num(S.rD)*num(S.od),1)} mm  •  Comprimento desenvolvido: ${fmt(g.developed,1)} mm`
-                            : `Soma dos trechos: ${fmt(g.developed,1)} mm (sem raio informado)`;
-    if (S.ends.ini.conn.tipo || S.ends.fim.conn.tipo) txt += `  •  Comprimento de corte (com conexões): ${fmt(g.developed + eI + eF,1)} mm (ajustes ${fmtSigned(eI,1)} / ${fmtSigned(eF,1)})`;
-    el.textContent = txt;
+    let txt = num(S.rD) > 0 ? `Desenvolvido: <b>${fmt(g.developed,1)} mm</b> (R ${fmt(num(S.rD)*num(S.od),1)})`
+                            : `Soma dos trechos: <b>${fmt(g.developed,1)} mm</b>`;
+    if (S.ends.ini.conn.tipo || S.ends.fim.conn.tipo) txt += `  •  Corte: <b>${fmt(g.developed + eI + eF,1)} mm</b> <span class="tip" data-tip="Comprimento desenvolvido ajustado pelas conexões das pontas: início ${fmtSigned(eI,1)} mm, fim ${fmtSigned(eF,1)} mm.">?</span>`;
+    el.innerHTML = txt;
   }
 }
 
@@ -971,94 +1004,99 @@ function connSelect(which){
   }
   return `<select data-conn="${which}">${html}</select>`;
 }
+const tip = t => `<span class="tip" data-tip="${esc(t)}">?</span>`;
+let ptab = "tr";
 function endBox(which, title){
   const c = S.ends[which].conn, t = TYPES[c.tipo];
-  const params = t ? `<div class="grid2" style="margin-top:4px">${t.params.map(([k,lab]) => field(`ends.${which}.conn.p.${k}`, lab, "", "number")).join("")}</div>
-    <div class="hint">Cota até: ${esc(t.ref)} • <span class="formula">${esc(t.formula)}</span></div>` : "";
+  const params = t ? `<div class="row" style="margin-top:4px">${t.params.map(([k,lab]) => field(`ends.${which}.conn.p.${k}`, lab, "", "number")).join("")}</div>` : "";
+  const help = t ? tip(`Cota até: ${t.ref}\n${t.formula}`) : "";
   return `<div class="endbox"><b>${title}</b>
-    <label class="f" style="margin-top:4px">Conexão${connSelect(which)}</label>${params}
-    <div class="grid2" style="margin-top:4px">
-      ${field(`ends.${which}.balao`,"Nº do balão")}${field(`ends.${which}.tag`,"Identificação")}
-      ${field(`ends.${which}.bra`,"Marcar BRA","","checkbox")}${field(`ends.${which}.coords`,"Mostrar coordenadas","","checkbox")}
-    </div></div>`;
+    <label class="f" style="margin-top:4px"><span>Conexão ${help}</span>${connSelect(which)}</label>${params}
+    <div class="row" style="margin-top:4px">${field(`ends.${which}.balao`,"Balão")}${field(`ends.${which}.tag`,"Identificação")}</div>
+    <div class="row" style="margin-top:4px">${field(`ends.${which}.bra`,"BRA","","checkbox")}${field(`ends.${which}.coords`,"Coordenadas","","checkbox")}</div></div>`;
 }
+const HELP_TR = "Monte o tubo de ponto a ponto (P0 = início).\nEm cada trecho preencha UMA das formas; a outra é calculada (cinza):\n• Comprimento + grau + para onde curvar. Ex.: 200 mm direção +Y; depois 500 mm, 90° para +X. Grau vazio = 90°.\n• Coordenadas do ponto final (mm): o ponto fica fixo.\nEixos: X baixo/direita, Y cima/direita, Z para cima.";
 function buildPanel(){
+  const toOpts = cur => `<option value="">para…</option>` + Object.keys(AX).map(k => `<option value="${k}" ${cur===k?"selected":""}>${AX_LABEL[k]}</option>`).join("") + `<option value="livre" ${cur==="livre"?"selected":""} ${cur==="livre"?"":"hidden"}>livre</option>`;
+  const inp = (key, val, cls, ph="") => `<td><input type="number" step="any" class="${cls}" data-s="${key}" value="${esc(val ?? "")}" placeholder="${ph}"></td>`;
+  const segRows = S.segs.map((s,i) => `<tr data-row="${i}" class="${s.src==="pt"?"srcpt":""}">
+      <td class="n">${i+1}</td>
+      ${inp(i+".len", s.src==="lg" ? s.len : "", "lg")}
+      ${inp(i+".ang", s.src==="lg" ? s.ang : "", "lg", "90")}
+      <td><select class="lg" data-s="${i}.to">${toOpts(s.src==="lg" ? s.to : "")}</select></td>
+      <td class="sep"></td>
+      ${inp(i+".x", s.src==="pt" ? s.x : "", "pt")}${inp(i+".y", s.src==="pt" ? s.y : "", "pt")}${inp(i+".z", s.src==="pt" ? s.z : "", "pt")}
+      <td style="white-space:nowrap"><button class="x" data-ins="${i}" title="Inserir trecho antes">+</button><button class="x" data-del="segs" data-i="${i}" title="Remover trecho">×</button></td></tr>`).join("");
   const bomRows = S.bom.map((b,i) => `<tr>
-    <td style="width:34px"><input data-p="bom.${i}.item" value="${esc(b.item)}"></td>
-    <td><textarea data-p="bom.${i}.desc" rows="2">${esc(b.desc)}</textarea></td>
-    <td style="width:40px"><input data-p="bom.${i}.nd" value="${esc(b.nd)}"></td>
-    <td style="width:96px"><input data-p="bom.${i}.ref" value="${esc(b.ref)}" placeholder="referência"><input data-p="bom.${i}.len" value="${esc(b.len)}" placeholder="comprimento" style="margin-top:2px"></td>
-    <td><button class="rowbtn" data-del="bom" data-i="${i}" title="Remover">×</button></td></tr>`).join("");
-  const toOpts = cur => `<option value="">—</option>` + Object.keys(AX).map(k => `<option value="${k}" ${cur===k?"selected":""}>${AX_LABEL[k]}</option>`).join("") + `<option value="livre" ${cur==="livre"?"selected":""} ${cur==="livre"?"":"hidden"}>livre (inclinado)</option>`;
-  const num_ = (key, val, ph="") => `<input type="number" step="any" data-s="${key}" value="${esc(val ?? "")}" placeholder="${ph}">`;
-  const segRows = S.segs.map((s,i) => `<div class="seg" data-row="${i}">
-      <div class="seghead"><b>Trecho ${i+1}</b><span class="muted">P${i} → P${i+1}</span><span style="flex:1"></span>
-        <button class="rowbtn" data-ins="${i}" title="Inserir trecho antes">+ antes</button><button class="rowbtn" data-del="segs" data-i="${i}" title="Remover">×</button></div>
-      <div class="grid3 lg">
-        <label class="f">Comprimento (mm)${num_(i+".len", s.src==="lg" ? s.len : "")}</label>
-        <label class="f">Grau da curva (°)${num_(i+".ang", s.src==="lg" ? s.ang : "", "90")}</label>
-        <label class="f"><span class="lblTo">Curvar para</span><select data-s="${i}.to">${toOpts(s.src==="lg" ? s.to : "")}</select></label>
-      </div>
-      <div class="grid3 pt" style="margin-top:4px">
-        <label class="f">P${i+1} X (mm)${num_(i+".x", s.src==="pt" ? s.x : "")}</label>
-        <label class="f">P${i+1} Y (mm)${num_(i+".y", s.src==="pt" ? s.y : "")}</label>
-        <label class="f">P${i+1} Z (mm)${num_(i+".z", s.src==="pt" ? s.z : "")}</label>
-      </div>
-      <div class="calc" id="calc${i}"></div>
-    </div>`).join("");
-  const labelRow = k => `<div class="pair">${field("labels."+k, LABEL_NAMES[k] + " – rótulo")}${k in S.header ? field("header."+k, "valor") : ""}</div>`;
+    <td style="width:40px"><input data-p="bom.${i}.item" value="${esc(b.item)}"></td>
+    <td><input data-p="bom.${i}.desc" value="${esc(b.desc)}"></td>
+    <td style="width:44px"><input data-p="bom.${i}.nd" value="${esc(b.nd)}"></td>
+    <td style="width:110px"><input data-p="bom.${i}.ref" value="${esc(b.ref)}"></td>
+    <td style="width:70px"><input data-p="bom.${i}.len" value="${esc(b.len)}"></td>
+    <td><button class="x" data-del="bom" data-i="${i}" title="Remover">×</button></td></tr>`).join("");
+  const kv = k => `<tr><td>${esc(LABEL_NAMES[k])}</td><td>${inputOf("labels."+k)}</td><td>${k in S.header ? inputOf("header."+k) : ""}</td></tr>`;
+  const on = k => ptab === k ? "on" : "";
   panel.innerHTML = `
-  <details open><summary>Traçado (Bending Data)</summary>
-    <div class="hint">Monte o tubo trecho a trecho, de <b>ponto a ponto</b> (P0 = início). Em cada trecho preencha <b>uma</b> das formas — a outra é calculada e aparece em cinza:<br>
-      • <b>Comprimento + grau + para onde curvar</b> – ex.: trecho 1: 200 mm, direção +Y; trecho 2: 500 mm, curva de 90° para +X. Grau em branco = 90°.<br>
-      • <b>Coordenadas do ponto final</b> (mm) – o ponto fica fixo no desenho.<br>
-      Eixos: X para baixo/direita, Y para cima/direita, Z para cima.</div>
-    <div class="seg p0"><div class="seghead"><b>P0 – ponto inicial</b></div>
-      <div class="grid3">
-        <label class="f">X (mm)<input type="number" step="any" data-s="P0.x" placeholder="0"></label>
-        <label class="f">Y (mm)<input type="number" step="any" data-s="P0.y" placeholder="0"></label>
-        <label class="f">Z (mm)<input type="number" step="any" data-s="P0.z" placeholder="0"></label>
-      </div></div>
+  <div class="ptabs">
+    <button data-ptab="tr" class="${on("tr")}">Traçado<span class="nerr" id="nerr" style="display:none"></span></button>
+    <button data-ptab="pt" class="${on("pt")}">Pontas</button>
+    <button data-ptab="fl" class="${on("fl")}">Folha</button>
+    <button data-ptab="ls" class="${on("ls")}">Lista${S.bom.length ? " (" + S.bom.length + ")" : ""}</button>
+  </div>
+  <div class="pb ${on("tr")}" data-pb="tr">
+    <table class="tr">
+      <thead>
+        <tr><th></th><th class="grp" colspan="3">Trecho ${tip(HELP_TR)}</th><th></th><th class="grp" colspan="3">Ponto final (mm) ${tip("Coordenadas absolutas do ponto no fim do trecho. Digitar aqui fixa o ponto; o comprimento e a curva passam a ser calculados.")}</th><th></th></tr>
+        <tr><th></th><th>Comp. (mm)</th><th>Grau</th><th>Curvar para</th><th></th><th>X</th><th>Y</th><th>Z</th><th></th></tr>
+      </thead>
+      <tbody>
+        <tr class="p0"><td class="n"><b>P0</b></td><td colspan="3" style="font-size:11px;color:var(--muted)">ponto inicial</td><td class="sep"></td>
+          <td><input type="number" step="any" data-s="P0.x" placeholder="0"></td><td><input type="number" step="any" data-s="P0.y" placeholder="0"></td><td><input type="number" step="any" data-s="P0.z" placeholder="0"></td><td></td></tr>
+        ${segRows}
+      </tbody>
+    </table>
+    <button class="rowbtn add" data-addseg>+ Trecho</button>
     <div id="errBox" class="errbox"></div>
-    ${segRows}
-    <button class="rowbtn add" data-addseg>+ Adicionar trecho</button>
-    <div class="grid3" style="margin-top:10px">
-      ${field("od","Diâmetro ext. (mm)","","number")}
-      ${field("rD","Raio de curvamento (×D)","","number",'placeholder="sem raio"')}
-      ${field("lmin","Reta mínima entre curvas (mm)","","number",'placeholder="0"')}
+    <div class="row">
+      ${field("od","Ø ext. (mm)","","number")}
+      <label class="f"><span>Raio (×D) ${tip("Opcional. Não aparece no desenho (unifilar). Serve para o comprimento desenvolvido e para avisar quando a reta é curta demais para curvar.")}</span>${inputOf("rD","number",'placeholder="—"')}</label>
+      <label class="f"><span>Reta mín. (mm) ${tip("Reta mínima exigida entre duas curvas (ex.: para a fixação da curvadeira). Opcional.")}</span>${inputOf("lmin","number",'placeholder="0"')}</label>
     </div>
-    <div class="hint">O desenho é unifilar (cantos vivos). O raio é opcional: serve só para o comprimento desenvolvido e para avisar quando a reta é curta demais para curvar.</div>
     <div class="info" id="devInfo"></div>
-  </details>
-  <details open><summary>Extremidades e conexões</summary>
+  </div>
+  <div class="pb ${on("pt")}" data-pb="pt">
     ${endBox("ini","Início (P0)")}
     ${endBox("fim","Fim (último ponto)")}
-  </details>
-  <details><summary>Exibição</summary>
+  </div>
+  <div class="pb ${on("fl")}" data-pb="fl">
+    <div class="h">Exibição</div>
     <div class="grid2">
-      ${field("opts.ptNums","Numerar pontos (P0, P1…)","","checkbox")}
-      ${field("opts.ptCoords","Coordenadas em todos os pontos","","checkbox")}
+      ${field("opts.ptNums","Numerar pontos","","checkbox")}
+      ${field("opts.ptCoords","Coordenadas nos pontos","","checkbox")}
       ${field("opts.bendLabels","Grau nas curvas","","checkbox")}
       ${field("opts.legDims","Cotas dos componentes","","checkbox")}
       ${field("opts.hatch","Hachura nos desvios","","checkbox")}
-      ${field("header.bendAlert","Mostrar alerta (Bending Alert)","","checkbox")}
+      ${field("header.bendAlert","Bending Alert","","checkbox")}
     </div>
-  </details>
-  <details><summary>Cabeçalho e rodapé</summary>
-    <div class="hint">Todos os textos da folha podem ser trocados. Use | para quebrar o rótulo em duas linhas.</div>
-    ${["item","issue","line","idno","wp","tp","cat"].map(labelRow).join("")}
-    <div class="hint"><b>Rodapé</b></div>
-    ${["partName","partIssue","date","paint","insul","program","serial","serialIssue"].map(labelRow).join("")}
-    <div class="hint"><b>Tabelas e alerta</b></div>
-    <div class="grid2">${["bomItem","bomDesc","bomNd","bomRef","bomLen","bendTitle","branch","branchVal","colX","colY","colZ","colR","bendAlert"].map(k => field("labels."+k, LABEL_NAMES[k])).join("")}</div>
-    <div class="grid2" style="margin-top:6px">${field("header.obs","Observação (OBS)","full","textarea")}</div>
-    <button class="rowbtn add" data-resetlabels>Restaurar rótulos padrão</button>
-  </details>
-  <details open><summary>Lista de materiais</summary>
-    ${S.bom.length ? `<table class="ed"><thead><tr><th>Item</th><th>Descrição</th><th>ND</th><th>Referência / Comprimento</th><th></th></tr></thead><tbody>${bomRows}</tbody></table>` : `<div class="hint">Lista em branco. Adicione itens se quiser preenchê-la (ou use a aba Materiais).</div>`}
-    <button class="rowbtn add" data-addbom>+ Adicionar material</button>
-  </details>`;
+    <div class="h">Cabeçalho e rodapé ${tip("Rótulo = texto fixo impresso na folha; Valor = conteúdo. Use | no rótulo para quebrar em duas linhas.")}</div>
+    <table class="kv"><tr><td></td><td style="font-size:11px">Rótulo</td><td style="font-size:11px">Valor</td></tr>
+      ${["item","issue","line","idno","wp","tp","cat","partName","partIssue","date","paint","insul","program","serial","serialIssue"].map(kv).join("")}
+      <tr><td>Observação</td><td colspan="2">${inputOf("header.obs")}</td></tr>
+    </table>
+    <details><summary style="font-size:12px">Rótulos das tabelas</summary>
+      <table class="kv">${["bomItem","bomDesc","bomNd","bomRef","bomLen","bendTitle","branch","branchVal","colX","colY","colZ","colR","bendAlert"].map(k => `<tr><td>${esc(LABEL_NAMES[k])}</td><td>${inputOf("labels."+k)}</td></tr>`).join("")}</table>
+      <button class="rowbtn add" data-resetlabels>Restaurar padrão</button>
+    </details>
+  </div>
+  <div class="pb ${on("ls")}" data-pb="ls">
+    ${S.bom.length ? `<table class="ed"><thead><tr><th>Item</th><th>Descrição</th><th>ND</th><th>Referência</th><th>Comp.</th><th></th></tr></thead><tbody>${bomRows}</tbody></table>` : `<div class="hint">Lista em branco.</div>`}
+    <button class="rowbtn add" data-addbom>+ Material</button>
+  </div>`;
   render();
+}
+function inputOf(path, type="text", extra=""){
+  const v = path.split(".").reduce((o,k)=>o?.[k], S) ?? "";
+  return `<input type="${type}" data-p="${path}" value="${esc(v)}" ${type==="number"?'step="any"':""} ${extra}>`;
 }
 function setPath(path, val){
   const ks = path.split("."); let o = S;
@@ -1071,7 +1109,7 @@ function toLG(i){
   const s = S.segs[i]; if (s.src === "lg") return;
   const inf = lastG?.info?.[i];
   if (!inf || inf.blank) { S.segs[i] = blankSeg(); return; }
-  const n = { src:"lg", len:rnd(inf.len,3), ang:inf.ang == null ? "" : rnd(inf.ang,3), to:inf.to || "" };
+  const n = { src:"lg", len:rnd(inf.len,2), ang:inf.ang == null ? "" : rnd(inf.ang,2), to:inf.to || "" };
   if (inf.to === "livre" && inf.u) n.u = inf.u.map(x => rnd(x,6));
   S.segs[i] = n;
 }
@@ -1128,6 +1166,12 @@ panel.addEventListener("change", e => {
 });
 panel.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.ptab) {
+    ptab = b.dataset.ptab;
+    panel.querySelectorAll("[data-ptab]").forEach(x => x.classList.toggle("on", x === b));
+    panel.querySelectorAll("[data-pb]").forEach(x => x.classList.toggle("on", x.dataset.pb === ptab));
+    return;
+  }
   if (b.dataset.del) { S[b.dataset.del].splice(+b.dataset.i, 1); if (b.dataset.del === "segs" && !S.segs.length) S.segs.push(blankSeg()); }
   else if (b.dataset.ins !== undefined) S.segs.splice(+b.dataset.ins, 0, blankSeg());
   else if ("addseg" in b.dataset) S.segs.push(blankSeg());
@@ -1137,6 +1181,19 @@ panel.addEventListener("click", e => {
   buildPanel();
   if ("addseg" in b.dataset) { const el = panel.querySelector(`[data-s="${S.segs.length-1}.len"]`); if (el) el.focus(); }
 });
+
+/* ---------------- Balões de ajuda ---------------- */
+const tipbox = document.getElementById("tipbox");
+document.addEventListener("mouseover", e => {
+  const t = e.target.closest("[data-tip]");
+  if (!t) { tipbox.style.display = "none"; return; }
+  tipbox.textContent = t.dataset.tip; tipbox.style.display = "block";
+  const r = t.getBoundingClientRect(), w = tipbox.offsetWidth, h = tipbox.offsetHeight;
+  let x = Math.min(Math.max(8, r.left + r.width/2 - w/2), innerWidth - w - 8);
+  let y = r.bottom + 6; if (y + h > innerHeight - 8) y = r.top - h - 6;
+  tipbox.style.left = x + "px"; tipbox.style.top = y + "px";
+});
+document.addEventListener("click", e => { const t = e.target.closest(".tip"); if (t) { e.preventDefault(); } });
 
 /* ---------------- Aba Materiais ---------------- */
 const matwrap = document.getElementById("matwrap");
