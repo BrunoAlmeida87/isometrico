@@ -18,6 +18,8 @@ App web simples para desenhar isométricos de tubulação no formato de folha A4
 
 **Aba 3D** – visualização 3D do tubo (girar, zoom, vistas prontas). Trechos com erro aparecem em vermelho. Precisa de internet na primeira vez para carregar o motor 3D.
 
+**Aba Spools** – lista de isométricos importados de uma vez (ex.: o arquivo de spools gerado pelo Visualizador PVS em *Exportar spools*; também aceita isométricos `.json` salvos). **Importar…** aceita vários arquivos. A lista fica guardada no aparelho e mostra linha, sistema (bigrama), seção, diâmetro, trechos, comprimento desenvolvido e a situação (erros, avisos, editado). Clicar num spool o abre na aba Isométrico; o que for mudado lá é gravado de volta na lista. **Voltar ao original** desfaz as edições; **Exportar lista** salva os spools filtrados num arquivo para outro aparelho.
+
 **Aba Materiais** – biblioteca de conexões (flanges WN/SO/SW/cego, roscados, anel cortante Ermeto, cravados/prensados, Straub, ranhurado, brasagem) com símbolo, modelo de leitura (até onde vai a cota e como chegar ao corte) e cadastro de itens. A biblioteca pode ser exportada/importada.
 
 Eixos: X para baixo/direita, Y para cima/direita, Z para cima.

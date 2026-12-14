@@ -126,9 +126,35 @@
   .formula { font-family:ui-monospace,Consolas,monospace; font-size:12.5px; background:#f3f6fa; border:1px solid var(--line); border-radius:4px; padding:4px 6px; display:inline-block; margin-top:4px; }
   .matnav { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
   .matnav a { font-size:12px; text-decoration:none; color:var(--acc); background:#fff; border:1px solid var(--line); border-radius:14px; padding:3px 10px; }
+  /* Spools */
+  #tspl .splwrap { padding:10px 12px; }
+  .splbar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+  .splbar input[type=search] { width:220px; }
+  .splbar select { width:auto; }
+  .splbar .rowbtn { padding:4px 9px; }
+  .splcount { font-size:12px; color:var(--muted); }
+  .spltable { background:#fff; border:1px solid var(--line); border-radius:8px; overflow:auto; max-height:calc(100vh - 150px); }
+  table.spl { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.spl th { position:sticky; top:0; background:#f3f6fa; text-align:left; font-weight:600; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; cursor:pointer; user-select:none; }
+  table.spl th.nos { cursor:default; }
+  table.spl td { padding:5px 8px; border-bottom:1px solid #eef1f4; white-space:nowrap; }
+  table.spl td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  table.spl tbody tr { cursor:pointer; }
+  table.spl tbody tr:hover { background:#f6f9fc; }
+  table.spl tbody tr.cur { background:#e8eff8; }
+  table.spl input[type=checkbox] { width:auto; }
+  .badge { display:inline-block; font-size:11px; border-radius:9px; padding:0 7px; margin-right:3px; border:1px solid var(--line); color:var(--muted); background:#f6f7f9; }
+  .badge.err { color:var(--err); border-color:#f1b5b5; background:#fdecec; }
+  .badge.warn { color:var(--warn); border-color:#f0d39a; background:#fff6e5; }
+  .badge.ed { color:var(--acc); border-color:#b9c9de; background:#eef3fa; }
+  .badge.ok { color:#2e7d32; border-color:#bfe0c3; background:#edf7ee; }
+  .splempty { padding:30px 16px; text-align:center; color:var(--muted); font-size:13px; }
+  #spLink { font-size:12px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3); border-radius:6px; padding:3px 8px; white-space:nowrap; max-width:46vw; overflow:hidden; text-overflow:ellipsis; }
+  #spLink button { background:none !important; border:0 !important; color:#fff; text-decoration:underline; padding:0 0 0 6px !important; font-size:12px !important; cursor:pointer; }
+  #nspl:not(:empty) { margin-left:4px; font-size:11px; opacity:.8; }
   @media print {
     @page { size:A4 landscape; margin:0; }
-    header.bar, .panel, #t3d, #tmat { display:none !important; }
+    header.bar, .panel, #t3d, #tmat, #tspl { display:none !important; }
     #tiso { display:block !important; }
     body, main.grid { background:#fff; padding:0; margin:0; display:block; }
     .sheetwrap { border:0; padding:0; border-radius:0; display:block; }
@@ -145,7 +171,9 @@
     <button data-tab="tiso" class="on">Isométrico</button>
     <button data-tab="t3d">3D</button>
     <button data-tab="tmat">Materiais</button>
+    <button data-tab="tspl" title="Spools importados (por exemplo, gerados pelo Visualizador PVS)">Spools<span id="nspl"></span></button>
   </div>
+  <span id="spLink" hidden></span>
   <span class="spacer"></span>
   <button id="bLimpar" title="Apagar todas as informações do isométrico">Limpar</button>
   <button id="bExemplo" title="Carregar o exemplo">Exemplo</button>
@@ -189,6 +217,26 @@ O zoom não muda a impressão nem o PNG.">?</span>
 
 <section class="tab" id="tmat">
   <div class="matwrap" id="matwrap"></div>
+</section>
+
+<section class="tab" id="tspl">
+  <div class="splwrap">
+    <div class="splbar">
+      <button class="rowbtn" id="splImp" title="Arquivo de spools (.json) gerado pelo Visualizador PVS, ou isométricos salvos (.json); pode escolher vários">Importar…</button><input type="file" id="splFile" accept=".json,application/json" multiple hidden>
+      <input type="search" id="splQ" placeholder="Buscar spool, linha, seção…" autocomplete="off">
+      <select id="splBg" title="Sistema (bigrama)"></select>
+      <select id="splSec" title="Seção"></select>
+      <select id="splSit" title="Situação">
+        <option value="">Todas as situações</option><option value="err">Com erro</option><option value="warn">Com aviso</option><option value="ok">Sem erro</option><option value="ed">Editados</option><option value="orig">Não editados</option>
+      </select>
+      <span class="splcount" id="splCount"></span>
+      <span class="spacer"></span>
+      <button class="rowbtn" id="splExp" title="Salva a lista (os spools que aparecem com o filtro atual) num arquivo .json, que pode ser importado em outro aparelho">Exportar lista</button>
+      <button class="rowbtn" id="splOrig" title="Desfaz as edições dos spools marcados, voltando ao que foi importado">Voltar ao original</button>
+      <button class="rowbtn" id="splDel" title="Tira os spools marcados da lista">Remover</button>
+    </div>
+    <div class="spltable" id="splTable"></div>
+  </div>
 </section>
 
 <script>
@@ -445,7 +493,7 @@ let S, LIB;
 try { S = normalize(JSON.parse(localStorage.getItem(STORE_KEY)) || clone(EXEMPLO)); } catch(e) { S = normalize(clone(EXEMPLO)); }
 try { LIB = JSON.parse(localStorage.getItem(LIB_KEY)) || { items:[] }; } catch(e) { LIB = { items:[] }; }
 if (!Array.isArray(LIB.items)) LIB.items = [];
-function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch(e) {} }
+function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch(e) {} spoolTouch(); }
 function persistLib(){ try { localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); } catch(e) {} }
 
 /* ---------------- Geometria + validação ---------------- */
@@ -1422,6 +1470,7 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   if (activeTab === "t3d") { build3D().then(() => V3 && V3.resize()); }
   if (activeTab === "tmat") buildMat();
   if (activeTab === "tiso") buildPanel();
+  if (activeTab === "tspl") buildSpl();
 });
 
 /* ---------------- Zoom da folha ---------------- */
@@ -1485,7 +1534,9 @@ function svgString(){
 /* pasta de salvamento (Chrome/Edge no computador): pode ser uma pasta do Google Drive para computador */
 const canDir = "showDirectoryPicker" in window;
 const idb = {
-  open: () => new Promise((res, rej) => { const r = indexedDB.open("isometrico", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }),
+  open(){ return this.db ||= new Promise((res, rej) => { const r = indexedDB.open("isometrico", 2);
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv"); if (!d.objectStoreNames.contains("spools")) d.createObjectStore("spools", { keyPath:"id" }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => { this.db = null; rej(r.error); }; }); },
   async get(k){ try { const d = await this.open(); return await new Promise(res => { const q = d.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch(e) { return undefined; } },
   async set(k, v){ try { const d = await this.open(); await new Promise(res => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = res; }); } catch(e) {} }
 };
@@ -1569,6 +1620,220 @@ document.getElementById("bLimpar").onclick = () => {
   S = normalize(clone(VAZIO)); v3Fitted = false; vb = VB0.slice(); applyVB(); buildPanel(); toast("Isométrico limpo.");
 };
 document.getElementById("bExemplo").onclick = () => { if (confirm("Carregar o exemplo? O atual será substituído.")) { S = normalize(clone(EXEMPLO)); v3Fitted = false; vb = VB0.slice(); applyVB(); buildPanel(); } };
+/* ---------------- Spools: lista importada ----------------
+   Um arquivo de spools (formato "isometrico-spools", gerado pelo Visualizador PVS) traz vários isométricos
+   de uma vez. Cada spool fica guardado neste aparelho (IndexedDB) com o original importado e a versão
+   editada aqui. Abrir um spool o leva para a aba Isométrico; o que for mudado lá é gravado de volta na lista. */
+const SPL_FMT = "isometrico-spools";
+const spdb = {
+  async tx(mode, fn){ const d = await idb.open(); return new Promise((res, rej) => { const t = d.transaction("spools", mode); const out = fn(t.objectStore("spools")); t.oncomplete = () => res(out?.result ?? out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); },
+  all(){ return this.tx("readonly", st => st.getAll()); },
+  put(recs){ return this.tx("readwrite", st => { recs.forEach(r => st.put(r)); }); },
+  del(ids){ return this.tx("readwrite", st => { ids.forEach(id => st.delete(id)); }); }
+};
+let SPL = [], splById = new Map(), splReady = false, splSel = new Set(), splSort = { k:"id", d:1 };
+const jsonOf = o => JSON.stringify(o);
+/* erros, avisos e comprimento desenvolvido de um isométrico, sem mexer no que está aberto */
+function checkDoc(doc){
+  const keep = S;
+  try { S = doc; const g = geometry(), e = validate(g); return { nErr:e.filter(x => x.lvl === "err").length, nWarn:e.filter(x => x.lvl !== "err").length, comp:g.developed, nSeg:g.V.length }; }
+  catch(e) { return { nErr:1, nWarn:0, comp:0, nSeg:0 }; }
+  finally { S = keep; }
+}
+const cleanId = s => String(s ?? "").trim();
+/* um item do arquivo de spools (ou um isométrico solto) -> registro da lista */
+function splRecord(it, fallbackId, modelo){
+  const raw = it && it.iso ? it.iso : it;
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.segs)) return null;
+  const iso = normalize(clone(raw));
+  const id = cleanId(it.id) || cleanId(iso.origem?.spool) || [iso.header.item, iso.header.issue].map(cleanId).filter(Boolean).join("_") || cleanId(fallbackId);
+  if (!id) return null;
+  iso.origem = Object.assign({}, iso.origem || {}, { spool:id });
+  const now = new Date().toISOString();
+  return Object.assign({
+    id, nome:cleanId(it.nome) || id, linha:cleanId(it.linha ?? iso.header.line), bigrama:cleanId(it.bigrama), secao:cleanId(it.secao),
+    modelo:cleanId(it.modelo || modelo), pvs:it.pvs || null, props:it.props || null, avisos:Array.isArray(it.avisos) ? it.avisos : [],
+    importado:now, editado:false, iso, orig:clone(iso)
+  }, checkDoc(iso));
+}
+/* lê o conteúdo de um ou mais arquivos: arquivo de spools, lista de isométricos ou um isométrico */
+function splParse(obj, fileName){
+  const base = String(fileName || "").replace(/\.json$/i, "");
+  if (obj && obj.formato === SPL_FMT) {
+    if (!Array.isArray(obj.spools)) throw new Error("arquivo de spools sem a lista \"spools\"");
+    if (obj.versao > 1) toast("Arquivo de spools de uma versão mais nova: alguns dados podem não aparecer.");
+    const modelo = obj.origem?.modelo;
+    return obj.spools.map((it, i) => splRecord(it, `${base}-${i+1}`, modelo));
+  }
+  if (Array.isArray(obj)) return obj.map((it, i) => splRecord(it, `${base}-${i+1}`));
+  return [splRecord(obj, base)];
+}
+async function splImport(list){ // list: [{ name, obj }]
+  const recs = [], bad = [];
+  for (const { name, obj } of list) {
+    try { splParse(obj, name).forEach(r => r ? recs.push(r) : bad.push(name)); }
+    catch(e) { bad.push(name); }
+  }
+  if (!recs.length) { alert(bad.length ? "Nenhum spool encontrado no arquivo." : "Nada para importar."); return 0; }
+  await splLoad();
+  const uniq = new Map(); recs.forEach(r => uniq.set(r.id, r));
+  const edited = [...uniq.values()].filter(r => splById.get(r.id)?.editado);
+  let keepEdited = false;
+  if (edited.length) keepEdited = !confirm(`${edited.length} spool(s) importado(s) já estão na lista e foram editados aqui (ex.: ${edited.slice(0,3).map(r => r.id).join(", ")}).\n\nOK: substituir pelas versões importadas.\nCancelar: manter as edições (só o original é atualizado).`);
+  const out = [...uniq.values()].map(r => {
+    const old = splById.get(r.id);
+    if (old && old.editado && keepEdited) return Object.assign({}, r, { iso:old.iso, editado:old.editado }, checkDoc(old.iso));
+    return r;
+  });
+  try { await spdb.put(out); } catch(e) { alert("Não foi possível guardar os spools neste aparelho: " + (e?.message || e)); return 0; }
+  await splLoad(true);
+  const novos = out.length;
+  toast(`${novos} spool(s) importado(s)${bad.length ? ` · ${bad.length} item(ns) não reconhecido(s)` : ""}.`);
+  if (activeTab === "tspl") buildSpl();
+  return novos;
+}
+async function splLoad(force){
+  if (splReady && !force) return;
+  try { SPL = await spdb.all(); } catch(e) { SPL = []; }
+  splById = new Map(SPL.map(r => [r.id, r]));
+  splReady = true;
+  document.getElementById("nspl").textContent = SPL.length ? `(${SPL.length})` : "";
+  splLinkBar();
+}
+/* o isométrico aberto é um spool da lista: as mudanças voltam para ela */
+const curSpool = () => { const id = S?.origem?.spool; return id && splById.get(id) || null; };
+let splSaveT = 0;
+function spoolTouch(){
+  splLinkBar();
+  const r = curSpool(); if (!r) return;
+  clearTimeout(splSaveT);
+  splSaveT = setTimeout(() => {
+    const r = curSpool(); if (!r) return;
+    const now = jsonOf(S); if (now === jsonOf(r.iso)) return;
+    r.iso = clone(S); r.editado = now === jsonOf(r.orig) ? false : new Date().toISOString();
+    Object.assign(r, checkDoc(r.iso));
+    spdb.put([r]).catch(e => toast("Não foi possível gravar o spool na lista: " + (e?.message || e)));
+    splLinkBar();
+  }, 400);
+}
+function splLinkBar(){
+  const el = document.getElementById("spLink"), r = curSpool();
+  el.hidden = !r; if (!r) return;
+  el.innerHTML = `Spool <b>${esc(r.id)}</b> · ${r.editado ? "editado (salvo na lista)" : "como importado"}${window.parent !== window && r.pvs ? `<button data-splshow>ver no modelo</button>` : ""}<button data-spllist>lista</button>`;
+  el.title = `Este isométrico é o spool ${r.id} da aba Spools: o que for mudado aqui fica gravado na lista.`;
+}
+document.getElementById("spLink").addEventListener("click", e => {
+  if (e.target.closest("[data-spllist]")) document.querySelector('.tabs button[data-tab="tspl"]').click();
+  if (e.target.closest("[data-splshow]")) splShow(curSpool());
+});
+function splShow(r){ if (r && window.parent !== window) window.parent.postMessage({ type:"isometrico:mostrar", id:r.id, pvs:r.pvs }, location.origin); }
+function splOpen(id){
+  const r = splById.get(id); if (!r) return;
+  const cur = S?.origem?.spool;
+  const blank = jsonOf(normalize(clone(VAZIO))) === jsonOf(S) || jsonOf(normalize(clone(EXEMPLO))) === jsonOf(S);
+  if (!cur && !blank && !confirm(`Abrir o spool ${id}? O isométrico atual (que não é da lista) será substituído.\nSalve antes, se precisar.`)) return;
+  S = normalize(clone(r.iso)); v3Fitted = false; vb = VB0.slice(); applyVB();
+  document.querySelector('.tabs button[data-tab="tiso"]').click();
+}
+/* ---- tela da lista ---- */
+const SPL_COLS = [
+  { k:"id", t:"Spool" }, { k:"linha", t:"Linha" }, { k:"bigrama", t:"Sistema" }, { k:"secao", t:"Seção" },
+  { k:"od", t:"Ø ext. (mm)", n:true, v:r => num(r.iso.od) }, { k:"nSeg", t:"Trechos", n:true }, { k:"comp", t:"Comp. desenv. (mm)", n:true },
+  { k:"sit", t:"Situação", v:r => r.nErr ? 0 : r.nWarn ? 1 : 2 }, { k:"modelo", t:"Modelo" }
+];
+function splFiltered(){
+  const q = document.getElementById("splQ").value.trim().toLowerCase(), bg = document.getElementById("splBg").value,
+        sec = document.getElementById("splSec").value, sit = document.getElementById("splSit").value;
+  const words = q.split(/\s+/).filter(Boolean);
+  const col = SPL_COLS.find(c => c.k === splSort.k) || SPL_COLS[0];
+  const val = r => col.v ? col.v(r) : r[col.k];
+  return SPL.filter(r => {
+    if (bg && r.bigrama !== bg) return false;
+    if (sec && r.secao !== sec) return false;
+    if (sit === "err" && !r.nErr) return false;
+    if (sit === "warn" && (r.nErr || !r.nWarn)) return false;
+    if (sit === "ok" && r.nErr) return false;
+    if (sit === "ed" && !r.editado) return false;
+    if (sit === "orig" && r.editado) return false;
+    if (words.length) { const hay = [r.id, r.nome, r.linha, r.bigrama, r.secao, r.modelo, r.iso.header.partName].join(" ").toLowerCase(); if (!words.every(w => hay.includes(w))) return false; }
+    return true;
+  }).sort((a, b) => { const x = val(a), y = val(b); return (typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""), "pt-BR", { numeric:true })) * splSort.d; });
+}
+function splOptions(id, key, all){
+  const el = document.getElementById(id), v = el.value;
+  const vals = [...new Set(SPL.map(r => r[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric:true }));
+  el.innerHTML = `<option value="">${all}</option>` + vals.map(x => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
+  el.hidden = !vals.length;
+}
+async function buildSpl(){
+  await splLoad();
+  splOptions("splBg", "bigrama", "Todos os sistemas"); splOptions("splSec", "secao", "Todas as seções");
+  for (const id of [...splSel]) if (!splById.has(id)) splSel.delete(id);
+  const rows = splFiltered(), cur = S?.origem?.spool;
+  document.getElementById("splCount").textContent = SPL.length ? (rows.length === SPL.length ? `${SPL.length} spools` : `${rows.length} de ${SPL.length} spools`) + (splSel.size ? ` · ${splSel.size} marcado(s)` : "") : "";
+  ["splExp","splDel","splOrig"].forEach(b => document.getElementById(b).disabled = !SPL.length);
+  const box = document.getElementById("splTable");
+  if (!SPL.length) { box.innerHTML = `<div class="splempty">Nenhum spool ainda.<br>Use <b>Importar…</b> com o arquivo de spools gerado pelo Visualizador PVS (<i>Exportar spools</i>) ou com isométricos salvos (.json).</div>`; return; }
+  const arrow = k => splSort.k === k ? (splSort.d > 0 ? " ▲" : " ▼") : "";
+  const allOn = rows.length && rows.every(r => splSel.has(r.id));
+  box.innerHTML = `<table class="spl"><thead><tr><th class="nos"><input type="checkbox" data-splall ${allOn ? "checked" : ""} title="Marcar todos os que aparecem"></th>${SPL_COLS.map(c => `<th data-sort="${c.k}">${c.t}${arrow(c.k)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => {
+    const sit = (r.nErr ? `<span class="badge err">${r.nErr} erro${r.nErr > 1 ? "s" : ""}</span>` : r.nWarn ? `<span class="badge warn">${r.nWarn} aviso${r.nWarn > 1 ? "s" : ""}</span>` : `<span class="badge ok">ok</span>`)
+      + (r.editado ? `<span class="badge ed" title="Editado em ${esc(new Date(r.editado).toLocaleString("pt-BR"))}">editado</span>` : "")
+      + (r.avisos?.length ? `<span class="badge warn" title="${esc(r.avisos.join("\n"))}">${r.avisos.length} obs.</span>` : "");
+    return `<tr data-spl="${esc(r.id)}" class="${r.id === cur ? "cur" : ""}" title="Abrir no Isométrico"><td><input type="checkbox" data-splchk ${splSel.has(r.id) ? "checked" : ""}></td><td><b>${esc(r.id)}</b>${r.nome && r.nome !== r.id ? ` <span class="splcount">${esc(r.nome)}</span>` : ""}</td><td>${esc(r.linha)}</td><td>${esc(r.bigrama)}</td><td>${esc(r.secao)}</td><td class="n">${fmt(num(r.iso.od),1)}</td><td class="n">${r.nSeg}</td><td class="n">${fmt(r.comp,0)}</td><td>${sit}</td><td>${esc(r.modelo)}</td></tr>`;
+  }).join("")}</tbody></table>`;
+}
+document.getElementById("splTable").addEventListener("click", e => {
+  const th = e.target.closest("th[data-sort]");
+  if (th) { const k = th.dataset.sort; splSort = { k, d: splSort.k === k ? -splSort.d : 1 }; buildSpl(); return; }
+  if (e.target.matches("[data-splall]")) { splFiltered().forEach(r => e.target.checked ? splSel.add(r.id) : splSel.delete(r.id)); buildSpl(); return; }
+  const tr = e.target.closest("tr[data-spl]"); if (!tr) return;
+  if (e.target.matches("[data-splchk]")) { e.target.checked ? splSel.add(tr.dataset.spl) : splSel.delete(tr.dataset.spl); buildSpl(); return; }
+  if (e.target.closest("td:first-child")) return;
+  splOpen(tr.dataset.spl);
+});
+["splQ","splBg","splSec","splSit"].forEach(id => document.getElementById(id).addEventListener("input", buildSpl));
+document.getElementById("splImp").onclick = () => document.getElementById("splFile").click();
+document.getElementById("splFile").onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+  const list = [];
+  for (const f of files) { try { list.push({ name:f.name, obj:JSON.parse(await f.text()) }); } catch(err) { alert(`"${f.name}" não é um arquivo .json válido.`); } }
+  if (list.length) splImport(list);
+};
+const splMarked = () => { const ids = [...splSel].filter(id => splById.has(id)); if (!ids.length) alert("Marque os spools na primeira coluna."); return ids; };
+document.getElementById("splDel").onclick = async () => {
+  const ids = splMarked(); if (!ids.length) return;
+  if (!confirm(`Remover ${ids.length} spool(s) da lista? As edições feitas neles serão perdidas.`)) return;
+  await spdb.del(ids); ids.forEach(id => splSel.delete(id));
+  await splLoad(true); buildSpl();
+};
+document.getElementById("splOrig").onclick = async () => {
+  const ids = splMarked().filter(id => splById.get(id).editado); if (!ids.length) { if (splSel.size) alert("Nenhum dos spools marcados foi editado."); return; }
+  if (!confirm(`Desfazer as edições de ${ids.length} spool(s), voltando ao que foi importado?`)) return;
+  const recs = ids.map(id => { const r = splById.get(id); r.iso = clone(r.orig); r.editado = false; return Object.assign(r, checkDoc(r.iso)); });
+  await spdb.put(recs);
+  if (ids.includes(S?.origem?.spool)) { S = normalize(clone(splById.get(S.origem.spool).iso)); v3Fitted = false; render(); }
+  buildSpl();
+};
+document.getElementById("splExp").onclick = () => {
+  const rows = splFiltered(); if (!rows.length) return;
+  const pack = { formato:SPL_FMT, versao:1, origem:{ programa:"Isométrico", gerado:new Date().toISOString() },
+    spools: rows.map(r => ({ id:r.id, nome:r.nome, linha:r.linha, bigrama:r.bigrama, secao:r.secao, modelo:r.modelo, pvs:r.pvs, props:r.props, avisos:r.avisos, iso:r.iso })) };
+  saveBlob(`spools-${new Date().toISOString().slice(0,10)}.json`, new Blob([JSON.stringify(pack, null, 1)], { type:"application/json" }), JSON_T);
+};
+/* dentro do Visualizador PVS (mesmo site): ele manda os spools gerados e pede para abrir um */
+window.addEventListener("message", async e => {
+  if (e.origin !== location.origin || e.source !== window.parent || window.parent === window) return;
+  const m = e.data || {};
+  if (m.type === "isometrico:importar" && m.pacote) {
+    const n = await splImport([{ name:m.nome || "spools", obj:m.pacote }]);
+    if (n && !m.abrir) document.querySelector('.tabs button[data-tab="tspl"]').click();
+    if (m.abrir) { await splLoad(true); splOpen(m.abrir); }
+  }
+  if (m.type === "isometrico:abrir" && m.id) { await splLoad(); splOpen(m.id); }
+});
+splLoad().then(() => { if (window.parent !== window) window.parent.postMessage({ type:"isometrico:pronto" }, location.origin); });
+
 loadDir();
 
 buildPanel();
