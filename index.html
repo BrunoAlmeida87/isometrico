@@ -326,7 +326,7 @@ const EXEMPLO = {
     ini:{ balao:"1", tag:"P4125576#003", bra:true, coords:true, conn:{ tipo:"bra", lib:"", p:{} } },
     fim:{ balao:"2", tag:"P4125576#005", bra:false, coords:true, conn:{ tipo:"bra", lib:"", p:{} } }
   },
-  opts:{ bendLabels:true, legDims:true, hatch:true, ptNums:false, ptCoords:false },
+  opts:{ bendLabels:true, legDims:true, hatch:true, ptNums:false, ptCoords:false, bendZ:true },
   v:4
 };
 const VAZIO = {
@@ -336,7 +336,7 @@ const VAZIO = {
   start:{ x:"", y:"", z:"" },
   segs:[blankSeg()],
   ends:{ ini:blankEnd(), fim:blankEnd() },
-  opts:{ bendLabels:true, legDims:true, hatch:true, ptNums:true, ptCoords:true },
+  opts:{ bendLabels:true, legDims:true, hatch:true, ptNums:true, ptCoords:true, bendZ:false },
   v:4
 };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -867,7 +867,7 @@ function drawIso(G, errRows){
     if (S.opts.ptNums) lines.push("P" + bd.i);
     if (S.opts.bendLabels && bd.th > 1e-6) lines.push(fmt(bd.th/DEG,1) + "°");
     if (S.opts.ptCoords) ["X","Y","Z"].forEach((ax,j) => lines.push(ax + fmtSigned(abs[j],3) + "M"));
-    else if (S.opts.bendLabels) lines.push("Z" + fmtSigned(abs[2],3) + "M");
+    else if (S.opts.bendZ) lines.push("Z" + fmtSigned(abs[2],3) + "M");
     if (!lines.length) return;
     const p = sc(pts[bd.i]);
     const a = sc(pts[bd.i-1]), c = sc(pts[bd.i+1]);
@@ -1100,7 +1100,9 @@ function buildPanel(){
     <div class="h">Exibição</div>
     <div class="grid2">
       ${field("opts.ptNums","Numerar pontos","","checkbox")}
-      ${field("opts.ptCoords","Coordenadas nos pontos","","checkbox")}
+      ${field("opts.ptCoords","Coordenadas nas curvas (X, Y, Z)","","checkbox")}
+      <label class="chk"><input type="checkbox" id="endCoords" ${S.ends.ini.coords && S.ends.fim.coords ? "checked" : ""}> Coordenadas nas pontas</label>
+      ${field("opts.bendZ","Só cota Z nas curvas","","checkbox")}
       ${field("opts.bendLabels","Grau nas curvas","","checkbox")}
       ${field("opts.legDims","Cotas dos componentes","","checkbox")}
       ${field("opts.hatch","Hachura nos desvios","","checkbox")}
@@ -1186,8 +1188,9 @@ panel.addEventListener("input", e => {
   clearTimeout(tmr); tmr = setTimeout(render, 120);
 });
 panel.addEventListener("change", e => {
-  if (e.target.type === "checkbox") return render();
+  if (e.target.type === "checkbox" && e.target.id !== "endCoords") return render();
   if (e.target.id === "ptMode") { S.ptMode = e.target.value; buildPanel(); return; }
+  if (e.target.id === "endCoords") { S.ends.ini.coords = S.ends.fim.coords = e.target.checked; buildPanel(); return; }
   if (e.target.dataset.s) { if (e.target.tagName === "SELECT") { segInput(e.target); render(); } return; }
   const w = e.target.dataset.conn;
   if (w) {
