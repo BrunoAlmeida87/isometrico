@@ -1726,7 +1726,7 @@ document.getElementById("spLink").addEventListener("click", e => {
   if (e.target.closest("[data-spllist]")) document.querySelector('.tabs button[data-tab="tspl"]').click();
   if (e.target.closest("[data-splshow]")) splShow(curSpool());
 });
-function splShow(r){ if (r && window.parent !== window) window.parent.postMessage({ type:"isometrico:mostrar", id:r.id, pvs:r.pvs }, location.origin); }
+function splShow(r){ if (r && window.parent !== window) window.parent.postMessage({ type:"isometrico:mostrar", id:r.id, pvs:r.pvs }, "/"); }
 function splOpen(id){
   const r = splById.get(id); if (!r) return;
   const cur = S?.origem?.spool;
@@ -1832,7 +1832,7 @@ window.addEventListener("message", async e => {
   }
   if (m.type === "isometrico:abrir" && m.id) { await splLoad(); splOpen(m.id); }
 });
-splLoad().then(() => { if (window.parent !== window) window.parent.postMessage({ type:"isometrico:pronto" }, location.origin); });
+splLoad().then(() => { if (window.parent !== window) window.parent.postMessage({ type:"isometrico:pronto" }, "/"); });
 
 loadDir();
 
